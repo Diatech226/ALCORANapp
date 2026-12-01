@@ -11,10 +11,10 @@ test('reader card and copy use the selected text, never a legacy French field', 
     n: 1, g: 1, j: 1, p: 1, ar: 'original Arabic fixture',
     translation: 'published edition fixture', fr: 'legacy French fixture',
   };
-  const edition = 'en.pickthall';
+  const edition = 'en.pickthall' as const;
   const translator = TRANSLATORS[edition];
   const t = getTranslations('en');
-  const props = { ayah, edition, arabicSizeClass: '', showTranslation: true, unavailable: t.editionUnavailable };
+  const props = { ayah, edition, arabicSizeClass: '', showTranslation: true, unavailable: t.editionUnavailable } as const;
   const card = renderToStaticMarkup(createElement(VersePassage, props));
   assert.match(card, /data-arabic="true" lang="ar" dir="rtl"/);
   assert.match(card, /data-translation="en.pickthall" lang="en" dir="ltr"/);
