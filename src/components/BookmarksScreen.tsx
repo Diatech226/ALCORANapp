@@ -1,3 +1,4 @@
+import { useInterfaceLanguage, useLanguage } from '../i18n';
 import {
   ArrowRight,
   Bookmark,
@@ -48,6 +49,8 @@ export function BookmarksScreen({
   onUpdateNote,
   onGoToSurahs,
 }: BookmarksScreenProps) {
+  const t = useLanguage();
+  const language = useInterfaceLanguage();
   const [searchQuery, setSearchQuery] = useState('');
   const [filterMode, setFilterMode] = useState<BookmarkFilter>('all');
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -121,7 +124,7 @@ export function BookmarksScreen({
             </p>
             <h2 className="font-editorial text-xl font-semibold text-[#1C1E21] dark:text-[#ECE9E2] mt-1">
               {progressSurah.number}. {progressSurah.transliteration} —{' '}
-              {progressSurah.frenchTitle}
+              {language === "fr" ? progressSurah.frenchTitle : progressSurah.transliteration}
             </h2>
             <p className="text-sm text-[#5A5F66] dark:text-[#A4ADA8] mt-0.5 tabular-nums">
               {t.verseOf(readingProgress.ayahNumber, progressSurah.ayahCount)} · Juz{' '}

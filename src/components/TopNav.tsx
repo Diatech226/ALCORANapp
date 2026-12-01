@@ -1,3 +1,4 @@
+import { useLanguage } from '../i18n';
 import { BookOpen, Bookmark, List } from 'lucide-react';
 import { Translations } from '../data/i18n';
 import { ScreenId } from '../types/quran';
@@ -17,6 +18,7 @@ export function TopNav({
   bookmarkCount,
   t,
 }: TopNavProps) {
+  const t = useLanguage();
   return (
     <>
       {/* Desktop 3-Zone Top Bar */}
@@ -32,7 +34,7 @@ export function TopNav({
           </button>
 
           {/* Zone 2: Clean typography navigation links */}
-          <nav aria-label="Navigation principale" className="flex items-center gap-8">
+          <nav aria-label={t("Navigation principale")} className="flex items-center gap-8">
             <button
               type="button"
               onClick={() => onNavigate('surahs')}

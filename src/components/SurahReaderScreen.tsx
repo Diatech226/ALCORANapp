@@ -1,3 +1,4 @@
+import { LanguageSelect, useLanguage } from '../i18n';
 import {
   ArrowLeft,
   Bookmark,
@@ -24,7 +25,7 @@ import {
   getSurahSummary,
   toArabicIndicDigits,
 } from '../data/surahsIndex';
-import { fetchSurahDetail } from '../services/quranService';
+import { fetchSurahDetail, TRANSLATORS } from '../services/quranService';
 import {
   AppLanguage,
   ArabicFontId,
@@ -64,6 +65,18 @@ const ARABIC_SIZE_CLASSES: Record<ArabicSizeOption, string> = {
   large: 'text-[32px] leading-[58px]',
 };
 
+function scrollToVerse(element: HTMLElement) {
+  const mobile = window.innerWidth < 768;
+  const top = mobile ? 52 : window.innerWidth < 1024 ? 116 : 88;
+  const bottom = window.innerHeight - (document.querySelector('[data-mini-player]') ? (mobile ? 145 : 100) : mobile ? 70 : 12);
+  const rect = element.getBoundingClientRect();
+  if (rect.top >= top && rect.bottom <= bottom) return;
+  window.scrollTo({
+    top: window.scrollY + rect.top - top,
+    behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+  });
+}
+
 export function SurahReaderScreen({
   surahNumber,
   targetAyahNumber,
@@ -83,6 +96,7 @@ export function SurahReaderScreen({
   onToggleAudioPlay,
   onClearTargetAyah,
 }: SurahReaderScreenProps) {
+  const t = useLanguage();
   const [surahDetail, setSurahDetail] = useState<SurahDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -90,9 +104,17 @@ export function SurahReaderScreen({
   const [copiedAyah, setCopiedAyah] = useState<number | null>(null);
   const [editingNoteAyah, setEditingNoteAyah] = useState<number | null>(null);
   const [noteDraft, setNoteDraft] = useState('');
+  const [retry, setRetry] = useState(0);
   const [highlightedAyah, setHighlightedAyah] = useState<number | null>(null);
 
+  const settingsButton = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeSettingsButton = useRef<HTMLButtonElement>(null);
   const ayahRefs = useRef<Map<number, HTMLElement>>(new Map());
+  const lastFollowed = useRef<string | null>(null);
+  const activeAyah = audioTrack?.surahNumber === surahNumber && audioTrack.isPlaying ? audioTrack.ayahNumber : null;
+  const [detailEdition, setDetailEdition] = useState(settings.translationEdition);
+  const ready = !loading && surahDetail?.number === surahNumber && detailEdition === settings.translationEdition;
   const surahSummary = getSurahSummary(surahNumber);
 
   useEffect(() => {
@@ -101,16 +123,17 @@ export function SurahReaderScreen({
     setError(null);
     setEditingNoteAyah(null);
 
-    fetchSurahDetail(surahNumber)
+    fetchSurahDetail(surahNumber, settings.translationEdition)
       .then((data) => {
         if (!cancelled) {
           setSurahDetail(data);
+          setDetailEdition(settings.translationEdition);
           setLoading(false);
         }
       })
-      .catch((err) => {
+      .catch(() => {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : 'Erreur de chargement.');
+          setError('surahUnavailable');
           setLoading(false);
         }
       });
@@ -118,32 +141,65 @@ export function SurahReaderScreen({
     return () => {
       cancelled = true;
     };
-  }, [surahNumber]);
+  }, [surahNumber, settings.translationEdition, retry]);
 
-  // Smooth scroll to target ayah when coming from Continue Reading or Bookmarks
   useEffect(() => {
-    if (!loading && surahDetail && targetAyahNumber) {
-      const el = ayahRefs.current.get(targetAyahNumber);
-      if (el) {
-        requestAnimationFrame(() => {
-          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          setHighlightedAyah(targetAyahNumber);
-        });
-        const timer = setTimeout(() => {
-          setHighlightedAyah(null);
-          onClearTargetAyah();
-        }, 2800);
-        return () => clearTimeout(timer);
-      } else {
-        onClearTargetAyah();
-      }
-    } else if (!loading && surahDetail && !targetAyahNumber) {
-      window.scrollTo({ top: 0, behavior: 'auto' });
+    if (!ready || !targetAyahNumber) return;
+    const el = ayahRefs.current.get(targetAyahNumber);
+    if (el) {
+      scrollToVerse(el);
+      setHighlightedAyah(targetAyahNumber);
     }
-  }, [loading, surahDetail, targetAyahNumber, onClearTargetAyah]);
+    onClearTargetAyah();
+  }, [ready, targetAyahNumber, onClearTargetAyah]);
+
+  useEffect(() => {
+    if (highlightedAyah == null) return;
+    const timer = setTimeout(() => setHighlightedAyah(null), 2200);
+    return () => clearTimeout(timer);
+  }, [highlightedAyah]);
+
+  useEffect(() => {
+    if (!ready || activeAyah == null) {
+      if (!audioTrack || audioTrack.errorMessage || audioTrack.progressPercent === 100) lastFollowed.current = null;
+      return;
+    }
+    const key = `${surahNumber}:${activeAyah}`;
+    if (lastFollowed.current === key) return;
+    const el = ayahRefs.current.get(activeAyah);
+    if (el) {
+      lastFollowed.current = key;
+      scrollToVerse(el);
+    }
+  }, [ready, activeAyah, surahNumber, audioTrack == null, audioTrack?.errorMessage, audioTrack?.progressPercent === 100]);
+
+  useEffect(() => {
+    if (!mobileSettingsOpen) return;
+    closeSettingsButton.current?.focus();
+    function escape(event: KeyboardEvent) {
+      if (event.key === 'Escape') setMobileSettingsOpen(false);
+      if (event.key !== 'Tab') return;
+      const controls = dialogRef.current?.querySelectorAll<HTMLElement>('button:not([disabled]), select:not([disabled])');
+      if (!controls?.length) return;
+      const first = controls[0];
+      const last = controls[controls.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+    window.addEventListener('keydown', escape);
+    return () => {
+      window.removeEventListener('keydown', escape);
+      settingsButton.current?.focus();
+    };
+  }, [mobileSettingsOpen]);
 
   const handleCopyVerse = async (ayah: Ayah) => {
-    const payload = `${ayah.ar}\n\n« ${ayah.fr} »\n— Coran, ${surahSummary.transliteration} (${surahSummary.number}:${ayah.n})`;
+    const payload = `${ayah.ar}\n\n« ${ayah.translation ?? t("translationUnavailable")} »\n— Coran, ${surahSummary.transliteration} (${surahSummary.number}:${ayah.n})`;
     try {
       await navigator.clipboard.writeText(payload);
       setCopiedAyah(ayah.n);
@@ -156,9 +212,9 @@ export function SurahReaderScreen({
   const handleJumpToAyah = (ayahNum: number) => {
     const el = ayahRefs.current.get(ayahNum);
     if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      scrollToVerse(el);
       setHighlightedAyah(ayahNum);
-      setTimeout(() => setHighlightedAyah(null), 2200);
+
     }
   };
 
@@ -267,6 +323,7 @@ export function SurahReaderScreen({
         <button
           type="button"
           role="switch"
+          aria-label={t("Afficher la traduction")}
           aria-checked={settings.showFrench}
           aria-label={t.frenchTranslationTitle}
           onClick={() => onUpdateSettings({ showFrench: !settings.showFrench })}
@@ -276,11 +333,21 @@ export function SurahReaderScreen({
         >
           <span
             className={`block w-5 h-5 rounded-full bg-white transition-transform ${
-              settings.showFrench ? 'translate-x-5' : 'translate-x-0'
+              settings.showFrench ? 'ltr:translate-x-5 rtl:-translate-x-5' : 'translate-x-0'
             }`}
           />
         </button>
       </div>
+
+      <label className="block text-sm font-semibold">
+        {t("Édition de traduction")}
+        <select className="block w-full min-h-11 mt-1" value={settings.translationEdition}
+          onChange={event => onUpdateSettings({ translationEdition: event.target.value as ReaderSettings['translationEdition'] })}>
+          <option value="fr.hamidullah" lang="fr">Français · Muhammad Hamidullah</option>
+          <option value="en.pickthall" lang="en">English · M. M. Pickthall</option>
+        </select>
+      </label>
+      <LanguageSelect language={settings.language} onChange={language => onUpdateSettings({ language })} />
 
       {/* Arabic Text Size */}
       <div>
@@ -381,14 +448,14 @@ export function SurahReaderScreen({
           {t.reciterTitle}
         </label>
         <select
-          id="reciter-select"
+          id={`reciter-select-${layout}`}
           value={settings.reciterId}
           onChange={(e) => onUpdateSettings({ reciterId: e.target.value })}
           className="w-full min-h-[44px] px-3 py-2 bg-[#F2EFE9] dark:bg-[#232A26] text-sm text-[#1C1E21] dark:text-[#ECE9E2] rounded-lg border border-transparent focus:bg-white dark:focus:bg-[#1A201D] focus:border-[#0F5C4D] dark:focus:border-[#5EC4A6] focus:outline-none cursor-pointer"
         >
           {RECITERS.map((reciter) => (
             <option key={reciter.id} value={reciter.id}>
-              {reciter.name} ({reciter.style})
+              {reciter.name} ({t(reciter.style)})
             </option>
           ))}
         </select>
@@ -416,6 +483,7 @@ export function SurahReaderScreen({
 
         <button
           type="button"
+          ref={settingsButton}
           onClick={() => setMobileSettingsOpen(true)}
           aria-label={t.readingSettings}
           className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[#5A5F66] dark:text-[#A4ADA8] hover:text-[#1C1E21] dark:hover:text-[#ECE9E2] cursor-pointer shrink-0"
@@ -427,7 +495,7 @@ export function SurahReaderScreen({
       <main className="max-w-6xl mx-auto px-5 sm:px-6 pt-6">
         <div className="lg:grid lg:grid-cols-12 lg:gap-8 items-start">
           {/* Desktop Left/Right Reading Column (Optimal 680px width) */}
-          <div className="lg:col-span-8">
+          <div className="lg:col-span-8 min-w-0">
             <div className="max-w-[680px] mx-auto">
               {/* Desktop Breadcrumb Back Link */}
               <div className="hidden md:flex items-center justify-between mb-4">
@@ -463,6 +531,12 @@ export function SurahReaderScreen({
                   {t.revelationLabel(surahSummary.revelation)} ·{' '}
                   {t.versesCountLabel(surahSummary.ayahCount)} · Juz {surahSummary.juz}
                 </p>
+
+                {settings.showFrench && (
+                  <p className="text-sm text-[#5A5F66] mt-2">
+                    {t("Traduction des versets")} · <bdi>{TRANSLATORS[settings.translationEdition]}</bdi>
+                  </p>
+                )}
 
                 <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
                   <button
@@ -548,7 +622,7 @@ export function SurahReaderScreen({
                   </p>
                   <button
                     type="button"
-                    onClick={() => onChangeSurah(surahNumber)}
+                    onClick={() => setRetry(value => value + 1)}
                     className="mt-4 min-h-[44px] px-4 py-2 bg-[#0F5C4D] text-white text-sm font-semibold rounded-lg cursor-pointer"
                   >
                     {t.retry}
@@ -567,7 +641,7 @@ export function SurahReaderScreen({
                       audioTrack.isPlaying;
                     const isAudioCurrent =
                       audioTrack?.surahNumber === surahNumber &&
-                      audioTrack?.ayahNumber === ayah.n;
+                      audioTrack?.ayahNumber === ayah.n && !audioTrack.errorMessage;
                     const isProgressHere =
                       readingProgress.surahNumber === surahNumber &&
                       readingProgress.ayahNumber === ayah.n;
@@ -576,6 +650,8 @@ export function SurahReaderScreen({
                     return (
                       <article
                         key={ayah.n}
+                        data-verse={`${surahNumber}:${ayah.n}`}
+                        aria-current={isPlayingThisAyah ? "true" : undefined}
                         ref={(el) => {
                           if (el) ayahRefs.current.set(ayah.n, el);
                           else ayahRefs.current.delete(ayah.n);
@@ -593,9 +669,9 @@ export function SurahReaderScreen({
                               {surahNumber}:{ayah.n}
                             </span>
                             <span aria-hidden="true">·</span>
-                            <span>Juz {ayah.j}</span>
+                            <span>{t("Juz")} {ayah.j}</span>
                             <span aria-hidden="true">·</span>
-                            <span>Page {ayah.p}</span>
+                            <span>{t("Page")} {ayah.p}</span>
                             {isProgressHere && (
                               <>
                                 <span aria-hidden="true">·</span>
@@ -704,6 +780,7 @@ export function SurahReaderScreen({
 
                         {/* Arabic Verse Text with Warm Gold Verse End Rosette */}
                         <p
+                          data-arabic
                           lang="ar"
                           dir="rtl"
                           className={`font-arabic-verse text-right text-[#1C1E21] dark:text-[#ECE9E2] ${
@@ -791,7 +868,7 @@ export function SurahReaderScreen({
 
               {/* Previous / Next Surah Footer Navigation */}
               <nav
-                aria-label="Navigation entre les sourates"
+                aria-label={t("Navigation entre les sourates")}
                 className="mt-8 pt-4 flex items-center justify-between gap-3"
               >
                 {surahNumber > 1 ? (
@@ -842,7 +919,7 @@ export function SurahReaderScreen({
               >
                 {SURAHS_INDEX.map((s) => (
                   <option key={s.number} value={s.number}>
-                    {s.number}. {s.transliteration} — {s.frenchTitle}
+                    {s.number}. {s.transliteration}{settings.language === "fr" && ` — ${s.frenchTitle}`}
                   </option>
                 ))}
               </select>
@@ -851,7 +928,7 @@ export function SurahReaderScreen({
                 <h2 className="text-sm font-semibold text-[#1C1E21] dark:text-[#ECE9E2] mb-4">
                   {t.readingSettings}
                 </h2>
-                {renderSettingsControls()}
+                {renderSettingsControls("desktop")}
               </div>
 
               <div className="mt-6 pt-5 border-t border-[#E6E1D8] dark:border-[#2C3530] flex items-center justify-between text-xs text-[#5A5F66] dark:text-[#A4ADA8] tabular-nums">
@@ -873,6 +950,7 @@ export function SurahReaderScreen({
           onClick={() => setMobileSettingsOpen(false)}
         >
           <div
+            ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-label={t.readingSettings}
@@ -886,6 +964,7 @@ export function SurahReaderScreen({
               </h2>
               <button
                 type="button"
+                ref={closeSettingsButton}
                 onClick={() => setMobileSettingsOpen(false)}
                 aria-label={t.cancel}
                 className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[#5A5F66] dark:text-[#A4ADA8]"
@@ -893,7 +972,7 @@ export function SurahReaderScreen({
                 <X className="w-5 h-5" />
               </button>
             </div>
-            {renderSettingsControls()}
+            {renderSettingsControls("mobile")}
           </div>
         </div>
       )}

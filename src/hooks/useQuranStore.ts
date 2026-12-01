@@ -19,6 +19,8 @@ const DEFAULT_PROGRESS: ReadingProgress = {
 
 const DEFAULT_SETTINGS: ReaderSettings = {
   showFrench: true,
+  translationEdition: "fr.hamidullah",
+  language: null,
   arabicSize: 'comfortable',
   reciterId: 'ar.alafasy',
   theme: 'light',
@@ -52,7 +54,7 @@ export function useQuranStore() {
     safeReadJson<ReadingProgress>(STORAGE_KEYS.progress, DEFAULT_PROGRESS)
   );
   const [settings, setSettings] = useState<ReaderSettings>(() => {
-    const stored = safeReadJson<ReaderSettings>(STORAGE_KEYS.settings, DEFAULT_SETTINGS);
+    const stored = { ...DEFAULT_SETTINGS, ...safeReadJson<ReaderSettings>(STORAGE_KEYS.settings, DEFAULT_SETTINGS) };
     const validReciter = RECITERS.some((r) => r.id === stored.reciterId);
     const validTheme = stored.theme === 'dark' || stored.theme === 'light' ? stored.theme : 'light';
     const validArabicFont = ARABIC_FONTS.some((f) => f.id === stored.arabicFont);

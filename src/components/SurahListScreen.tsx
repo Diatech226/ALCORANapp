@@ -60,6 +60,8 @@ export function SurahListScreen({
   onChangeLanguage,
   onSelectSurah,
 }: SurahListScreenProps) {
+  const t = useLanguage();
+  const language = useInterfaceLanguage();
   const [searchQuery, setSearchQuery] = useState('');
   const [revelationFilter, setRevelationFilter] = useState<RevelationFilter>('all');
   const [selectedJuz, setSelectedJuz] = useState<number | 'all'>('all');
@@ -315,7 +317,7 @@ export function SurahListScreen({
       </section>
 
       {/* Search & Filter Toolbar */}
-      <section aria-label="Recherche et filtres" className="mb-6 space-y-3">
+      <section aria-label={t("Recherche et filtres")} className="mb-6 space-y-3">
         <div className="flex flex-col sm:flex-row gap-3">
           {/* Search Input */}
           <div className="relative flex-1">
@@ -361,7 +363,7 @@ export function SurahListScreen({
               <option value="all">{t.allJuz}</option>
               {Array.from({ length: 30 }, (_, i) => i + 1).map((juz) => (
                 <option key={juz} value={juz}>
-                  Juz {juz}
+                  {t("Juz")} {juz}
                 </option>
               ))}
             </select>
@@ -388,9 +390,9 @@ export function SurahListScreen({
             </button>
             <button
               type="button"
-              onClick={() => setRevelationFilter('Mecquoise')}
+              onClick={() => setRevelationFilter("Mecquoise")}
               className={`min-h-[36px] px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                revelationFilter === 'Mecquoise'
+                revelationFilter === "Mecquoise"
                   ? 'bg-[#0F5C4D] text-white'
                   : 'text-[#5A5F66] dark:text-[#A4ADA8] hover:text-[#1C1E21] dark:hover:text-[#ECE9E2]'
               }`}
@@ -399,9 +401,9 @@ export function SurahListScreen({
             </button>
             <button
               type="button"
-              onClick={() => setRevelationFilter('Médinoise')}
+              onClick={() => setRevelationFilter("Médinoise")}
               className={`min-h-[36px] px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                revelationFilter === 'Médinoise'
+                revelationFilter === "Médinoise"
                   ? 'bg-[#0F5C4D] text-white'
                   : 'text-[#5A5F66] dark:text-[#A4ADA8] hover:text-[#1C1E21] dark:hover:text-[#ECE9E2]'
               }`}
@@ -480,7 +482,7 @@ export function SurahListScreen({
                     <div className="flex items-center gap-1.5 text-[11px] text-[#5A5F66] dark:text-[#A4ADA8] mt-1 tabular-nums">
                       <span>{t.revelationLabel(surah.revelation)}</span>
                       <span aria-hidden="true">·</span>
-                      <span>{surah.ayahCount} v.</span>
+                      <span>{surah.ayahCount} {t("v.")}</span>
                       {bookmarkCount > 0 && (
                         <>
                           <span aria-hidden="true">·</span>

@@ -1,10 +1,26 @@
-import { RECITERS } from '../data/surahsIndex';
-import { SurahDetail } from '../types/quran';
+import { RECITERS, SURAHS_INDEX } from '../data/surahsIndex';
+import { Ayah, SurahDetail, TranslationEdition } from '../types/quran';
 
 const ALQURAN_CLOUD_BASE = 'https://api.alquran.cloud/v1';
 const BISMILLAH_PREFIX = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ';
 
-const surahCache = new Map<number, SurahDetail>();
+const arabicEdition = 'quran-uthmani';
+const frenchEdition = 'fr.hamidullah';
+export const TRANSLATORS: Record<TranslationEdition, string> = {
+  'fr.hamidullah': 'Muhammad Hamidullah',
+  'en.pickthall': 'Mohammed Marmaduke William Pickthall',
+};
+
+const surahCache = new Map<string, Promise<SurahDetail>>();
+const offsets = SURAHS_INDEX.map((_, index) =>
+  SURAHS_INDEX.slice(0, index).reduce((sum, surah) => sum + surah.ayahCount, 0)
+);
+
+export function getGlobalAyahNumber(surah: number, verse: number): number | undefined {
+  const summary = SURAHS_INDEX[surah - 1];
+  if (!summary || !Number.isInteger(verse) || verse < 1 || verse > summary.ayahCount) return;
+  return offsets[surah - 1] + verse;
+}
 
 interface AlQuranCloudEditionResponse {
   code: number;
@@ -13,6 +29,7 @@ interface AlQuranCloudEditionResponse {
     name: string;
     englishName: string;
     revelationType: 'Meccan' | 'Medinan';
+    edition: { identifier: string };
     ayahs: Array<{
       number: number;
       numberInSurah: number;
@@ -40,77 +57,107 @@ export function getAudioUrls(
   };
 }
 
-async function fetchFromOpenSourceApi(surahNumber: number): Promise<SurahDetail> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 5000);
+type EditionResponse = AlQuranCloudEditionResponse['data'][number];
 
-  try {
-    const url = `${ALQURAN_CLOUD_BASE}/surah/${surahNumber}/editions/quran-uthmani,fr.hamidullah`;
-    const response = await fetch(url, { signal: controller.signal });
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}`);
+function indexedVerses(surah: number, edition?: EditionResponse) {
+  const verses = new Map<number, EditionResponse['ayahs'][number]>();
+  const seen = new Set<number>();
+  for (const verse of Array.isArray(edition?.ayahs) ? edition.ayahs : []) {
+    if (!verse) continue;
+    const n = verse.numberInSurah;
+    if (seen.has(n)) {
+      verses.delete(n);
+      continue;
     }
-
-    const payload = (await response.json()) as AlQuranCloudEditionResponse;
-    const arEdition = payload.data?.[0];
-    const frEdition = payload.data?.[1];
-
-    if (!arEdition || !frEdition || !Array.isArray(arEdition.ayahs)) {
-      throw new Error('Réponse incomplète de la base AlQuran Cloud.');
+    seen.add(n);
+    if (getGlobalAyahNumber(surah, n) === verse.number && typeof verse.text === 'string' && verse.text.trim()) {
+      verses.set(n, verse);
     }
+  }
+  return verses;
+}
 
-    const ayahs = arEdition.ayahs.map((a, idx) => {
-      let ar = a.text.replace(/^\uFEFF/, '').trim();
-      if (idx === 0 && surahNumber !== 1 && surahNumber !== 9 && ar.startsWith(BISMILLAH_PREFIX)) {
-        ar = ar.slice(BISMILLAH_PREFIX.length).trim();
-      }
-      const fr = (frEdition.ayahs[idx]?.text ?? '').trim();
-      return {
-        n: a.numberInSurah,
-        g: a.number,
-        j: a.juz,
-        p: a.page,
-        ar,
-        fr,
-      };
-    });
+async function fetchEditions(surah: number, selected: TranslationEdition) {
+  const ids = [...new Set([arabicEdition, frenchEdition, selected])];
+  const response = await fetch(`${ALQURAN_CLOUD_BASE}/surah/${surah}/editions/${ids.join(',')}`, {
+    signal: AbortSignal.timeout(5000),
+  });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const payload = await response.json() as AlQuranCloudEditionResponse;
+  const find = (id: string) => {
+    const matching = Array.isArray(payload.data)
+      ? payload.data.filter(edition => edition?.number === surah && edition.edition?.identifier === id)
+      : [];
+    return indexedVerses(surah, matching.length === 1 ? matching[0] : undefined);
+  };
+  return { arabic: find(arabicEdition), french: find(frenchEdition), selected: find(selected) };
+}
 
+function stripBasmala(text: string, surah: number, verse: number) {
+  const clean = text.replace(/^\uFEFF/, '').trim();
+  return verse === 1 && surah !== 1 && surah !== 9 && clean.startsWith(BISMILLAH_PREFIX)
+    ? clean.slice(BISMILLAH_PREFIX.length).trim()
+    : clean;
+}
+
+async function fetchDetail(surah: number, selected: TranslationEdition): Promise<SurahDetail> {
+  const localRequest = fetch(`/data/surahs/${surah}.json`).then(async response => {
+    if (!response.ok) return undefined;
+    const local = await response.json() as SurahDetail;
+    return local.number === surah && Array.isArray(local.ayahs) ? local : undefined;
+  }).catch(() => undefined);
+  const [local, remote] = await Promise.all([localRequest, fetchEditions(surah, selected).catch(() => undefined)]);
+  const summary = SURAHS_INDEX[surah - 1];
+  const localRows = new Map<number, Ayah>();
+  const seen = new Set<number>();
+  for (const row of local?.ayahs ?? []) {
+    if (!row) continue;
+    if (seen.has(row.n)) localRows.delete(row.n);
+    else if (row.g === getGlobalAyahNumber(surah, row.n) && typeof row.ar === 'string' && row.ar.trim()) {
+      localRows.set(row.n, row);
+    }
+    seen.add(row.n);
+  }
+  const ayahs = Array.from({ length: summary.ayahCount }, (_, index): Ayah => {
+    const n = index + 1;
+    const localRow = localRows.get(n);
+    const arabic = remote?.arabic.get(n);
+    const text = arabic?.text ?? localRow?.ar;
+    if (!text) throw new Error('surahUnavailable');
+    const fr = remote?.french.get(n)?.text ?? localRow?.fr ?? '';
     return {
-      number: arEdition.number,
-      name: arEdition.name,
-      englishName: arEdition.englishName,
-      revelationType: arEdition.revelationType,
-      ayahs,
-      source: 'alquran-cloud',
+      n, g: getGlobalAyahNumber(surah, n)!,
+      j: arabic?.juz ?? localRow?.j ?? summary.juz,
+      p: arabic?.page ?? localRow?.p ?? 0,
+      ar: stripBasmala(text, surah, n),
+      fr,
+      translation: selected === frenchEdition ? fr : remote?.selected.get(n)?.text,
     };
-  } finally {
-    clearTimeout(timeout);
-  }
+  });
+  return {
+    number: surah,
+    name: local?.name ?? summary.arabicName,
+    englishName: local?.englishName ?? summary.transliteration,
+    revelationType: summary.revelation === 'Mecquoise' ? 'Meccan' : 'Medinan',
+    ayahs,
+    source: remote?.arabic.size ? 'alquran-cloud' : 'local-cache',
+  };
 }
 
-async function fetchFromLocalCache(surahNumber: number): Promise<SurahDetail> {
-  const response = await fetch(`/data/surahs/${surahNumber}.json`);
-  if (!response.ok) {
-    throw new Error(`Impossible de charger la sourate ${surahNumber}.`);
-  }
-  const data = (await response.json()) as SurahDetail;
-  return { ...data, source: 'local-cache' };
-}
-
-export async function fetchSurahDetail(surahNumber: number): Promise<SurahDetail> {
-  const normalized = Math.max(1, Math.min(114, Math.floor(surahNumber)));
-  const cached = surahCache.get(normalized);
-  if (cached) {
-    return cached;
-  }
-
-  try {
-    const apiData = await fetchFromOpenSourceApi(normalized);
-    surahCache.set(normalized, apiData);
-    return apiData;
-  } catch {
-    const localData = await fetchFromLocalCache(normalized);
-    surahCache.set(normalized, localData);
-    return localData;
-  }
+export function fetchSurahDetail(surahNumber: number, selected: TranslationEdition = frenchEdition): Promise<SurahDetail> {
+  const surah = Number.isFinite(surahNumber) ? Math.max(1, Math.min(114, Math.floor(surahNumber))) : 1;
+  const key = `${surah}:${selected}`;
+  const cached = surahCache.get(key);
+  if (cached) return cached;
+  const request = fetchDetail(surah, selected).then(detail => {
+    if (detail.source === 'local-cache' || (selected !== frenchEdition && detail.ayahs.some(ayah => !ayah.translation))) {
+      surahCache.delete(key);
+    }
+    return detail;
+  }, error => {
+    surahCache.delete(key);
+    throw error;
+  });
+  surahCache.set(key, request);
+  return request;
 }
