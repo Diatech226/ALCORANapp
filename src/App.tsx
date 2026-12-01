@@ -1,10 +1,12 @@
 import { LanguageContext, languages, translate } from './i18n';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BookmarksScreen } from './components/BookmarksScreen';
+import { LanguageSetupScreen } from './components/LanguageSetupScreen';
 import { AudioTrackState, MiniAudioPlayer } from './components/MiniAudioPlayer';
 import { SurahListScreen } from './components/SurahListScreen';
 import { SurahReaderScreen } from './components/SurahReaderScreen';
 import { TopNav } from './components/TopNav';
+import { getTranslations } from './data/i18n';
 import { useQuranStore } from './hooks/useQuranStore';
 import { getAudioUrls, getGlobalAyahNumber } from './services/quranService';
 import { getSurahSummary } from './data/surahsIndex';
@@ -12,6 +14,7 @@ import { Ayah, ScreenId } from './types/quran';
 
 export default function App() {
   const {
+    hasSelectedLanguage,
     bookmarks,
     readingProgress,
     settings,
@@ -22,6 +25,7 @@ export default function App() {
     removeBookmark,
     updateProgress,
     updateSettings,
+    completeLanguageOnboarding,
   } = useQuranStore();
 
   // Initial screen is always Screen 1: Liste des Sourates
@@ -34,15 +38,38 @@ export default function App() {
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioTrackRef = useRef<AudioTrackState | null>(null);
-  const stopSource = useRef<(() => void) | null>(null);
-  const toggleSource = useRef<(() => void) | null>(null);
-  const wantsPlayback = useRef(false);
-  const reciterRef = useRef(settings.reciterId);
+  const reciterRef = useRef<string>(settings.reciterId);
+  const fallbackUrlRef = useRef<string | null>(null);
 
-  const publishTrack = useCallback((track: AudioTrackState | null) => {
-    audioTrackRef.current = track;
-    setAudioTrack(track);
-  }, []);
+  const t = getTranslations(settings.language);
+
+  useEffect(() => {
+    audioTrackRef.current = audioTrack;
+  }, [audioTrack]);
+
+  useEffect(() => {
+    reciterRef.current = settings.reciterId;
+  }, [settings.reciterId]);
+
+  const startAudioPlayback = useCallback(
+    (surahNum: number, ayahNum: number, totalAyahs: number, globalAyahNum: number) => {
+      if (!audioRef.current) {
+        audioRef.current = new Audio();
+      }
+      const audio = audioRef.current;
+      const urls = getAudioUrls(reciterRef.current, surahNum, ayahNum, globalAyahNum);
+      fallbackUrlRef.current = urls.fallback;
+      audio.src = urls.primary;
+      audio.load();
+
+      setAudioTrack({
+        surahNumber: surahNum,
+        ayahNumber: ayahNum,
+        totalAyahs,
+        globalAyahNumber: globalAyahNum,
+        isPlaying: true,
+        progressPercent: 0,
+      });
 
   const playAyahTrack = useCallback(function play(surahNumber: number, ayahNumber: number, autoplay = true) {
     const totalAyahs = getSurahSummary(surahNumber).ayahCount;
@@ -186,39 +213,39 @@ export default function App() {
     setTargetAyahNumber(null);
   }, []);
 
-  const language = settings.language ?? 'fr';
-  useEffect(() => {
-    document.title = translate(language, "Le Noble Coran");
-    document.documentElement.lang = language;
-    document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
-  }, [language]);
-
-  if (!settings.language) return (
-    <main className="min-h-screen grid place-items-center bg-[#FAF8F5] px-5">
-      <div className="w-full max-w-sm space-y-4 rounded-2xl bg-white p-6">
-        <h1 className="text-xl font-semibold">Choisissez votre langue · Choose your language</h1>
-        {languages.map(([id, name]) => (
-          <button key={id} lang={id} className="block min-h-11 w-full rounded-lg border"
-            onClick={() => updateSettings({ language: id })}>{name}</button>
-        ))}
-      </div>
-    </main>
-  );
+  if (!hasSelectedLanguage) {
+    return (
+      <LanguageSetupScreen
+        initialLanguage={settings.language}
+        onConfirmLanguage={completeLanguageOnboarding}
+      />
+    );
+  }
 
   return (
-    <LanguageContext.Provider value={language}>
-    <div className="min-h-screen bg-[#FAF8F5] text-[#1C1E21]">
+    <div
+      dir={settings.language === 'ar' ? 'rtl' : 'ltr'}
+      className="min-h-screen bg-[#FAF8F5] dark:bg-[#121614] text-[#1C1E21] dark:text-[#ECE9E2] transition-colors"
+    >
       <TopNav
         activeScreen={activeScreen}
         onNavigate={handleNavigate}
         onResumeReading={handleResumeReading}
         bookmarkCount={bookmarks.length}
+        t={t}
       />
 
       {activeScreen === 'surahs' && (
         <SurahListScreen
           readingProgress={readingProgress}
           bookmarks={bookmarks}
+          theme={settings.theme}
+          language={settings.language}
+          t={t}
+          onToggleTheme={() =>
+            updateSettings({ theme: settings.theme === 'dark' ? 'light' : 'dark' })
+          }
+          onChangeLanguage={(lang) => updateSettings({ language: lang })}
           onSelectSurah={handleOpenSurah}
         />
       )}
@@ -230,6 +257,7 @@ export default function App() {
           settings={settings}
           readingProgress={readingProgress}
           audioTrack={audioTrack}
+          t={t}
           isBookmarked={isBookmarked}
           getBookmark={getBookmark}
           onBackToList={() => handleNavigate('surahs')}
@@ -248,6 +276,8 @@ export default function App() {
         <BookmarksScreen
           bookmarks={bookmarks}
           readingProgress={readingProgress}
+          language={settings.language}
+          t={t}
           onOpenAyah={handleOpenSurah}
           onRemoveBookmark={removeBookmark}
           onUpdateNote={saveBookmarkNote}
@@ -259,6 +289,7 @@ export default function App() {
         <MiniAudioPlayer
           track={audioTrack}
           reciterId={settings.reciterId}
+          t={t}
           onTogglePlay={handleToggleAudioPlay}
           onPrevAyah={handlePrevAyah}
           onNextAyah={handleNextAyah}

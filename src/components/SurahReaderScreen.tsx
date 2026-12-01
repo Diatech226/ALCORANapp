@@ -1,21 +1,25 @@
 import { LanguageSelect, useLanguage } from '../i18n';
 import {
   ArrowLeft,
-  ArrowRight,
   Bookmark,
   Check,
   ChevronLeft,
   ChevronRight,
   Copy,
   MapPin,
+  Moon,
   Pause,
   PenLine,
   Play,
   SlidersHorizontal,
+  Sun,
   X,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { Translations } from '../data/i18n';
 import {
+  ARABIC_FONTS,
+  LATIN_FONTS,
   RECITERS,
   SURAHS_INDEX,
   getSurahSummary,
@@ -23,9 +27,12 @@ import {
 } from '../data/surahsIndex';
 import { fetchSurahDetail, TRANSLATORS } from '../services/quranService';
 import {
+  AppLanguage,
+  ArabicFontId,
   ArabicSizeOption,
   Ayah,
   BookmarkItem,
+  LatinFontId,
   ReaderSettings,
   ReadingProgress,
   SurahDetail,
@@ -38,6 +45,7 @@ interface SurahReaderScreenProps {
   settings: ReaderSettings;
   readingProgress: ReadingProgress;
   audioTrack: AudioTrackState | null;
+  t: Translations;
   isBookmarked: (surahNumber: number, ayahNumber: number) => boolean;
   getBookmark: (surahNumber: number, ayahNumber: number) => BookmarkItem | undefined;
   onBackToList: () => void;
@@ -75,6 +83,7 @@ export function SurahReaderScreen({
   settings,
   readingProgress,
   audioTrack,
+  t,
   isBookmarked,
   getBookmark,
   onBackToList,
@@ -242,22 +251,84 @@ export function SurahReaderScreen({
     }
   };
 
-  const renderSettingsControls = (layout: "desktop" | "mobile") => (
+  const isDarkMode = settings.theme === 'dark';
+
+  const renderSettingsControls = () => (
     <div className="space-y-5">
+      {/* App Language Selector */}
+      <div>
+        <label
+          htmlFor="app-language-select"
+          className="block text-sm font-semibold text-[#1C1E21] dark:text-[#ECE9E2] mb-2"
+        >
+          {t.appLanguageLabel}
+        </label>
+        <select
+          id="app-language-select"
+          value={settings.language}
+          onChange={(e) => onUpdateSettings({ language: e.target.value as AppLanguage })}
+          className="w-full min-h-[44px] px-3 py-2 bg-[#F2EFE9] dark:bg-[#232A26] text-sm text-[#1C1E21] dark:text-[#ECE9E2] rounded-lg border border-transparent focus:bg-white dark:focus:bg-[#1A201D] focus:border-[#0F5C4D] dark:focus:border-[#5EC4A6] focus:outline-none cursor-pointer"
+        >
+          <option value="fr">Français</option>
+          <option value="ff">Fulfulde (Pulaar)</option>
+          <option value="ar">العربية (Arabe)</option>
+        </select>
+      </div>
+
+      {/* Night Mode Toggle */}
+      <div className="flex items-center justify-between gap-3 pt-4 border-t border-[#E6E1D8] dark:border-[#2C3530]">
+        <div className="flex items-center gap-2.5 min-w-0">
+          {isDarkMode ? (
+            <Moon className="w-4 h-4 text-[#5EC4A6] shrink-0" />
+          ) : (
+            <Sun className="w-4 h-4 text-[#B8860B] shrink-0" />
+          )}
+          <div>
+            <p className="text-sm font-semibold text-[#1C1E21] dark:text-[#ECE9E2]">
+              {t.nightModeTitle}
+            </p>
+            <p className="text-xs text-[#5A5F66] dark:text-[#A4ADA8]">
+              {t.nightModeSubtitle}
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={isDarkMode}
+          aria-label={t.nightModeTitle}
+          onClick={() => onUpdateSettings({ theme: isDarkMode ? 'light' : 'dark' })}
+          className={`w-12 h-7 rounded-full p-1 transition-colors cursor-pointer shrink-0 ${
+            isDarkMode ? 'bg-[#0F5C4D]' : 'bg-[#D9DADE]'
+          }`}
+        >
+          <span
+            className={`block w-5 h-5 rounded-full bg-white transition-transform ${
+              isDarkMode ? 'translate-x-5' : 'translate-x-0'
+            }`}
+          />
+        </button>
+      </div>
+
       {/* French Translation Toggle */}
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-3 pt-4 border-t border-[#E6E1D8] dark:border-[#2C3530]">
         <div>
-          <p className="text-sm font-semibold text-[#1C1E21]">{t("Traduction des versets")}</p>
-          <p className="text-xs text-[#5A5F66]">{TRANSLATORS[settings.translationEdition]}</p>
+          <p className="text-sm font-semibold text-[#1C1E21] dark:text-[#ECE9E2]">
+            {t.frenchTranslationTitle}
+          </p>
+          <p className="text-xs text-[#5A5F66] dark:text-[#A4ADA8]">
+            {t.frenchTranslationSubtitle}
+          </p>
         </div>
         <button
           type="button"
           role="switch"
           aria-label={t("Afficher la traduction")}
           aria-checked={settings.showFrench}
+          aria-label={t.frenchTranslationTitle}
           onClick={() => onUpdateSettings({ showFrench: !settings.showFrench })}
           className={`w-12 h-7 rounded-full p-1 transition-colors cursor-pointer shrink-0 ${
-            settings.showFrench ? 'bg-[#0F5C4D]' : 'bg-[#D9DADE]'
+            settings.showFrench ? 'bg-[#0F5C4D]' : 'bg-[#D9DADE] dark:bg-[#2C3530]'
           }`}
         >
           <span
@@ -280,13 +351,15 @@ export function SurahReaderScreen({
 
       {/* Arabic Text Size */}
       <div>
-        <p className="text-sm font-semibold text-[#1C1E21] mb-2">{t("Taille de l’écriture arabe")}</p>
-        <div className="grid grid-cols-3 gap-1 p-1 bg-[#F2EFE9] rounded-lg">
+        <p className="text-sm font-semibold text-[#1C1E21] dark:text-[#ECE9E2] mb-2">
+          {t.arabicSizeTitle}
+        </p>
+        <div className="grid grid-cols-3 gap-1 p-1 bg-[#F2EFE9] dark:bg-[#232A26] rounded-lg">
           {(
             [
-              { id: 'compact', label: t("Compact") },
-              { id: 'comfortable', label: t("Confort") },
-              { id: 'large', label: t("Grand") },
+              { id: 'compact', label: t.sizeCompact },
+              { id: 'comfortable', label: t.sizeComfortable },
+              { id: 'large', label: t.sizeLarge },
             ] as const
           ).map((opt) => (
             <button
@@ -296,7 +369,7 @@ export function SurahReaderScreen({
               className={`min-h-[36px] text-xs font-semibold rounded-md transition-colors cursor-pointer ${
                 settings.arabicSize === opt.id
                   ? 'bg-[#0F5C4D] text-white'
-                  : 'text-[#5A5F66] hover:text-[#1C1E21]'
+                  : 'text-[#5A5F66] dark:text-[#A4ADA8] hover:text-[#1C1E21] dark:hover:text-[#ECE9E2]'
               }`}
             >
               {opt.label}
@@ -305,19 +378,80 @@ export function SurahReaderScreen({
         </div>
       </div>
 
+      {/* Arabic Font Selection */}
+      <div>
+        <label
+          htmlFor="arabic-font-select"
+          className="block text-sm font-semibold text-[#1C1E21] dark:text-[#ECE9E2] mb-2"
+        >
+          {t.arabicFontTitle}
+        </label>
+        <select
+          id="arabic-font-select"
+          value={settings.arabicFont}
+          onChange={(e) => onUpdateSettings({ arabicFont: e.target.value as ArabicFontId })}
+          className="w-full min-h-[44px] px-3 py-2 bg-[#F2EFE9] dark:bg-[#232A26] text-sm text-[#1C1E21] dark:text-[#ECE9E2] rounded-lg border border-transparent focus:bg-white dark:focus:bg-[#1A201D] focus:border-[#0F5C4D] dark:focus:border-[#5EC4A6] focus:outline-none cursor-pointer"
+        >
+          {ARABIC_FONTS.map((font) => (
+            <option key={font.id} value={font.id}>
+              {font.label} — {font.description}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {/* French & Fulfulde Font Selection */}
+      <div>
+        <label
+          htmlFor="latin-font-select"
+          className="block text-sm font-semibold text-[#1C1E21] dark:text-[#ECE9E2] mb-2"
+        >
+          {t.latinFontTitle}
+        </label>
+        <select
+          id="latin-font-select"
+          value={settings.latinFont}
+          onChange={(e) => onUpdateSettings({ latinFont: e.target.value as LatinFontId })}
+          className="w-full min-h-[44px] px-3 py-2 bg-[#F2EFE9] dark:bg-[#232A26] text-sm text-[#1C1E21] dark:text-[#ECE9E2] rounded-lg border border-transparent focus:bg-white dark:focus:bg-[#1A201D] focus:border-[#0F5C4D] dark:focus:border-[#5EC4A6] focus:outline-none cursor-pointer"
+        >
+          {LATIN_FONTS.map((font) => (
+            <option key={font.id} value={font.id}>
+              {font.label} — {font.description}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {/* Compact Live Font Preview */}
+      <div className="bg-[#FAF8F5] dark:bg-[#121614] border border-[#E6E1D8] dark:border-[#2C3530] rounded-xl p-3 space-y-1.5">
+        <p className="text-[11px] font-semibold text-[#5A5F66] dark:text-[#A4ADA8]">
+          {t.fontPreviewTitle}
+        </p>
+        <p
+          lang="ar"
+          dir="rtl"
+          className="font-arabic-verse text-xl leading-9 text-right text-[#1C1E21] dark:text-[#ECE9E2]"
+        >
+          بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ
+        </p>
+        <p className="font-french-prose text-xs leading-5 text-[#1C1E21] dark:text-[#E2DFD7]">
+          Français · Fulfulde : Joom-yurmeende (ɓ, ɗ, ƴ, ŋ)
+        </p>
+      </div>
+
       {/* Reciter Selection */}
       <div>
         <label
-          htmlFor={`reciter-select-${layout}`}
-          className="block text-sm font-semibold text-[#1C1E21] mb-2"
+          htmlFor="reciter-select"
+          className="block text-sm font-semibold text-[#1C1E21] dark:text-[#ECE9E2] mb-2"
         >
-          {t("Récitateur audio")}
+          {t.reciterTitle}
         </label>
         <select
           id={`reciter-select-${layout}`}
           value={settings.reciterId}
           onChange={(e) => onUpdateSettings({ reciterId: e.target.value })}
-          className="w-full min-h-[44px] px-3 py-2 bg-[#F2EFE9] text-sm text-[#1C1E21] rounded-lg border border-transparent focus:bg-white focus:border-[#0F5C4D] focus:outline-none cursor-pointer"
+          className="w-full min-h-[44px] px-3 py-2 bg-[#F2EFE9] dark:bg-[#232A26] text-sm text-[#1C1E21] dark:text-[#ECE9E2] rounded-lg border border-transparent focus:bg-white dark:focus:bg-[#1A201D] focus:border-[#0F5C4D] dark:focus:border-[#5EC4A6] focus:outline-none cursor-pointer"
         >
           {RECITERS.map((reciter) => (
             <option key={reciter.id} value={reciter.id}>
@@ -332,18 +466,18 @@ export function SurahReaderScreen({
   return (
     <div className="pb-28 md:pb-16">
       {/* Mobile Compact Sticky Reading Top Bar (<= 48px) */}
-      <div className="lg:hidden sticky top-0 md:top-16 z-30 h-12 bg-[#FAF8F5]/95 backdrop-blur-md border-b border-[#E6E1D8] px-2 flex items-center justify-between gap-2">
+      <div className="md:hidden sticky top-0 z-30 h-12 bg-[#FAF8F5]/95 dark:bg-[#121614]/95 backdrop-blur-md border-b border-[#E6E1D8] dark:border-[#2C3530] px-2 flex items-center justify-between gap-2">
         <button
           type="button"
           onClick={onBackToList}
-          aria-label={t("Retour à la liste des sourates")}
-          className="min-h-[44px] px-2 inline-flex items-center gap-1 text-sm font-semibold text-[#0F5C4D] cursor-pointer shrink-0"
+          aria-label={t.backToSurahs}
+          className="min-h-[44px] px-2 inline-flex items-center gap-1 text-sm font-semibold text-[#0F5C4D] dark:text-[#5EC4A6] cursor-pointer shrink-0"
         >
           <ChevronLeft className="w-5 h-5 rtl:rotate-180" />
-          <span>{t("Sourates")}</span>
+          <span>{t.navSurahsShort}</span>
         </button>
 
-        <span className="text-sm font-semibold text-[#1C1E21] truncate tabular-nums">
+        <span className="text-sm font-semibold text-[#1C1E21] dark:text-[#ECE9E2] truncate tabular-nums">
           {surahSummary.number}. {surahSummary.transliteration}
         </span>
 
@@ -351,8 +485,8 @@ export function SurahReaderScreen({
           type="button"
           ref={settingsButton}
           onClick={() => setMobileSettingsOpen(true)}
-          aria-label={t("Paramètres de lecture")}
-          className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[#5A5F66] hover:text-[#1C1E21] cursor-pointer shrink-0"
+          aria-label={t.readingSettings}
+          className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[#5A5F66] dark:text-[#A4ADA8] hover:text-[#1C1E21] dark:hover:text-[#ECE9E2] cursor-pointer shrink-0"
         >
           <SlidersHorizontal className="w-4 h-4" />
         </button>
@@ -368,33 +502,34 @@ export function SurahReaderScreen({
                 <button
                   type="button"
                   onClick={onBackToList}
-                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#5A5F66] hover:text-[#0F5C4D] transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#5A5F66] dark:text-[#A4ADA8] hover:text-[#0F5C4D] dark:hover:text-[#5EC4A6] transition-colors cursor-pointer"
                 >
                   <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
-                  <span>{t("Retour à la liste des sourates")}</span>
+                  <span>{t.backToSurahs}</span>
                 </button>
 
-                <div className="flex items-center gap-2 text-xs text-[#5A5F66] tabular-nums">
-                  <span>{t("Sourate")} {surahSummary.number} {t("sur 114")}</span>
+                <div className="flex items-center gap-2 text-xs text-[#5A5F66] dark:text-[#A4ADA8] tabular-nums">
+                  <span>{t.surahCountLabel(surahSummary.number)}</span>
                 </div>
               </div>
 
               {/* Surah Opening Card */}
-              <header className="bg-white border border-[#E6E1D8] rounded-2xl p-6 sm:p-8 text-center mb-6">
+              <header className="bg-white dark:bg-[#1A201D] border border-[#E6E1D8] dark:border-[#2C3530] rounded-2xl p-6 sm:p-8 text-center mb-6">
                 <p
-                  className="font-arabic-verse text-3xl sm:text-4xl text-[#0F5C4D] leading-snug"
+                  className="font-arabic-verse text-3xl sm:text-4xl text-[#0F5C4D] dark:text-[#5EC4A6] leading-snug"
                   lang="ar"
                 >
                   سُورَةُ {surahSummary.arabicName}
                 </p>
 
-                <h1 className="font-editorial text-[26px] sm:text-[28px] font-semibold text-[#1C1E21] mt-3">
-                  <bdi>{surahSummary.transliteration}</bdi>{settings.language === "fr" && ` — ${surahSummary.frenchTitle}`}
+                <h1 className="font-editorial text-[26px] sm:text-[28px] font-semibold text-[#1C1E21] dark:text-[#ECE9E2] mt-3">
+                  {surahSummary.transliteration} — {surahSummary.frenchTitle}
                 </h1>
 
-                <p className="text-sm text-[#5A5F66] mt-1.5 tabular-nums">
-                  {t("Sourate")} {surahSummary.number} · {t(surahSummary.revelation)} ·{' '}
-                  {surahSummary.ayahCount} {t("versets · Juz")} {surahSummary.juz}
+                <p className="text-sm text-[#5A5F66] dark:text-[#A4ADA8] mt-1.5 tabular-nums">
+                  {t.surahPrefix(surahSummary.number)} ·{' '}
+                  {t.revelationLabel(surahSummary.revelation)} ·{' '}
+                  {t.versesCountLabel(surahSummary.ayahCount)} · Juz {surahSummary.juz}
                 </p>
 
                 {settings.showFrench && (
@@ -407,38 +542,38 @@ export function SurahReaderScreen({
                   <button
                     type="button"
                     onClick={handlePlaySurah}
-                    disabled={!ready}
-                    className="min-h-[48px] px-5 py-2.5 bg-[#0F5C4D] hover:bg-[#004337] disabled:opacity-50 text-white text-sm font-semibold rounded-lg inline-flex items-center gap-2 transition-colors cursor-pointer"
+                    disabled={loading || !surahDetail}
+                    className="min-h-[48px] px-5 py-2.5 bg-[#0F5C4D] hover:bg-[#004337] dark:hover:bg-[#14725F] disabled:opacity-50 text-white text-sm font-semibold rounded-lg inline-flex items-center gap-2 transition-colors cursor-pointer"
                   >
                     {isPlayingThisSurah ? (
                       <>
                         <Pause className="w-4 h-4" fill="currentColor" />
-                        <span>{t("Mettre en pause")}</span>
+                        <span>{t.pauseAudio}</span>
                       </>
                     ) : (
                       <>
                         <Play className="w-4 h-4" fill="currentColor" />
-                        <span>{t("Écouter la sourate")}</span>
+                        <span>{t.listenSurah}</span>
                       </>
                     )}
                   </button>
 
                   {surahDetail && (
                     <select
-                      aria-label={t("Aller au verset")}
+                      aria-label={t.jumpToVerse}
                       value=""
                       onChange={(e) => {
                         const val = Number(e.target.value);
                         if (val) handleJumpToAyah(val);
                       }}
-                      className="min-h-[48px] px-4 py-2 bg-[#F2EFE9] hover:bg-[#E8E4DB] text-sm font-semibold text-[#1C1E21] rounded-lg cursor-pointer"
+                      className="min-h-[48px] px-4 py-2 bg-[#F2EFE9] dark:bg-[#232A26] hover:bg-[#E8E4DB] dark:hover:bg-[#2C3530] text-sm font-semibold text-[#1C1E21] dark:text-[#ECE9E2] rounded-lg cursor-pointer"
                     >
                       <option value="" disabled>
-                        {t("Aller au verset...")}
+                        {t.jumpToVerse}
                       </option>
                       {surahDetail.ayahs.map((a) => (
                         <option key={a.n} value={a.n}>
-                          {t("Verset")} {a.n}
+                          {t.verseLabel(a.n)}
                         </option>
                       ))}
                     </select>
@@ -448,11 +583,18 @@ export function SurahReaderScreen({
 
               {/* Bismillah Banner (All Surahs except Al-Fatiha #1 and At-Tawbah #9) */}
               {surahNumber !== 1 && surahNumber !== 9 && (
-                <div className="py-6 px-4 text-center border-b border-[#E6E1D8]">
-                  <p className="font-arabic-verse text-2xl sm:text-3xl text-[#1C1E21]" lang="ar">
+                <div className="py-6 px-4 text-center border-b border-[#E6E1D8] dark:border-[#2C3530]">
+                  <p
+                    className="font-arabic-verse text-2xl sm:text-3xl text-[#1C1E21] dark:text-[#ECE9E2]"
+                    lang="ar"
+                  >
                     بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ
                   </p>
-
+                  {settings.showFrench && (
+                    <p className="font-french-prose italic text-sm text-[#5A5F66] dark:text-[#A4ADA8] mt-2">
+                      Au nom d&apos;Allah, le Tout Miséricordieux, le Très Miséricordieux.
+                    </p>
+                  )}
                 </div>
               )}
 
@@ -462,34 +604,34 @@ export function SurahReaderScreen({
                   {[1, 2, 3, 4].map((skeleton) => (
                     <div
                       key={skeleton}
-                      className="py-6 border-b border-[#E6E1D8] animate-pulse space-y-4"
+                      className="py-6 border-b border-[#E6E1D8] dark:border-[#2C3530] animate-pulse space-y-4"
                     >
-                      <div className="h-4 w-24 bg-[#E6E1D8] rounded" />
-                      <div className="h-7 w-4/5 ml-auto bg-[#E6E1D8] rounded" />
-                      <div className="h-4 w-full bg-[#F2EFE9] rounded" />
-                      <div className="h-4 w-2/3 bg-[#F2EFE9] rounded" />
+                      <div className="h-4 w-24 bg-[#E6E1D8] dark:bg-[#2C3530] rounded" />
+                      <div className="h-7 w-4/5 ml-auto bg-[#E6E1D8] dark:bg-[#2C3530] rounded" />
+                      <div className="h-4 w-full bg-[#F2EFE9] dark:bg-[#232A26] rounded" />
+                      <div className="h-4 w-2/3 bg-[#F2EFE9] dark:bg-[#232A26] rounded" />
                     </div>
                   ))}
                 </div>
               )}
 
               {error && (
-                <div className="bg-white border border-[#E6E1D8] rounded-2xl p-8 text-center my-6">
-                  <p className="font-editorial text-lg font-semibold text-[#1C1E21]">
-                    {t(error)}
+                <div className="bg-white dark:bg-[#1A201D] border border-[#E6E1D8] dark:border-[#2C3530] rounded-2xl p-8 text-center my-6">
+                  <p className="font-editorial text-lg font-semibold text-[#1C1E21] dark:text-[#ECE9E2]">
+                    {error}
                   </p>
                   <button
                     type="button"
                     onClick={() => setRetry(value => value + 1)}
                     className="mt-4 min-h-[44px] px-4 py-2 bg-[#0F5C4D] text-white text-sm font-semibold rounded-lg cursor-pointer"
                   >
-                    {t("Réessayer")}
+                    {t.retry}
                   </button>
                 </div>
               )}
 
-              {ready && !error && surahDetail && (
-                <section aria-label={t("Versets de la sourate")}>
+              {!loading && !error && surahDetail && (
+                <section aria-label={t.navReader}>
                   {surahDetail.ayahs.map((ayah) => {
                     const bookmarked = isBookmarked(surahNumber, ayah.n);
                     const bookmarkData = getBookmark(surahNumber, ayah.n);
@@ -514,18 +656,16 @@ export function SurahReaderScreen({
                           if (el) ayahRefs.current.set(ayah.n, el);
                           else ayahRefs.current.delete(ayah.n);
                         }}
-                        className={`py-7 border-b border-[#E6E1D8] transition-colors duration-300 ${
-                          isPlayingThisAyah
-                            ? 'bg-emerald-50 ring-2 ring-inset ring-emerald-700 rounded-xl px-3'
-                            : isHighlighted
-                            ? 'bg-[#0F5C4D]/[0.045] rounded-2xl px-4 -mx-4'
+                        className={`py-7 border-b border-[#E6E1D8] dark:border-[#2C3530] transition-colors duration-300 ${
+                          isHighlighted
+                            ? 'bg-[#0F5C4D]/[0.045] dark:bg-[#5EC4A6]/[0.08] rounded-2xl px-4 -mx-4'
                             : ''
                         }`}
                       >
                         {/* Verse Utility Row */}
-                        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-                          <div className="flex items-center gap-2 text-xs text-[#5A5F66] tabular-nums">
-                            <span className="font-semibold text-sm text-[#0F5C4D]">
+                        <div className="flex items-center justify-between gap-2 mb-4">
+                          <div className="flex items-center gap-2 text-xs text-[#5A5F66] dark:text-[#A4ADA8] tabular-nums">
+                            <span className="font-semibold text-sm text-[#0F5C4D] dark:text-[#5EC4A6]">
                               {surahNumber}:{ayah.n}
                             </span>
                             <span aria-hidden="true">·</span>
@@ -535,8 +675,8 @@ export function SurahReaderScreen({
                             {isProgressHere && (
                               <>
                                 <span aria-hidden="true">·</span>
-                                <span className="text-[#0F5C4D] font-semibold">
-                                  {t("Position actuelle")}
+                                <span className="text-[#0F5C4D] dark:text-[#5EC4A6] font-semibold">
+                                  {t.currentPosition}
                                 </span>
                               </>
                             )}
@@ -547,12 +687,12 @@ export function SurahReaderScreen({
                             <button
                               type="button"
                               onClick={() => onUpdateProgress(surahNumber, ayah.n)}
-                              title={t("Marquer comme position de lecture")}
-                              aria-label={t('Marquer le verset {n} comme position de lecture', ayah.n)}
+                              title={t.currentPosition}
+                              aria-label={`${t.currentPosition} ${ayah.n}`}
                               className={`min-h-[44px] min-w-[40px] flex items-center justify-center rounded-lg transition-colors cursor-pointer ${
                                 isProgressHere
-                                  ? 'text-[#0F5C4D]'
-                                  : 'text-[#5A5F66] hover:text-[#0F5C4D]'
+                                  ? 'text-[#0F5C4D] dark:text-[#5EC4A6]'
+                                  : 'text-[#5A5F66] dark:text-[#A4ADA8] hover:text-[#0F5C4D] dark:hover:text-[#5EC4A6]'
                               }`}
                             >
                               <MapPin className="w-4 h-4" />
@@ -567,18 +707,12 @@ export function SurahReaderScreen({
                                   onPlayAyah(surahNumber, ayah, surahDetail.ayahs.length);
                                 }
                               }}
-                              title={
-                                isPlayingThisAyah ? t("Mettre en pause") : t("Écouter ce verset")
-                              }
-                              aria-label={
-                                isPlayingThisAyah
-                                  ? t('Mettre en pause le verset {n}', ayah.n)
-                                  : t('Écouter le verset {n}', ayah.n)
-                              }
+                              title={isPlayingThisAyah ? t.pauseAudio : t.listenSurah}
+                              aria-label={t.verseLabel(ayah.n)}
                               className={`min-h-[44px] min-w-[40px] flex items-center justify-center rounded-lg transition-colors cursor-pointer ${
                                 isAudioCurrent
-                                  ? 'text-[#0F5C4D]'
-                                  : 'text-[#5A5F66] hover:text-[#0F5C4D]'
+                                  ? 'text-[#0F5C4D] dark:text-[#5EC4A6]'
+                                  : 'text-[#5A5F66] dark:text-[#A4ADA8] hover:text-[#0F5C4D] dark:hover:text-[#5EC4A6]'
                               }`}
                             >
                               {isPlayingThisAyah ? (
@@ -591,12 +725,12 @@ export function SurahReaderScreen({
                             <button
                               type="button"
                               onClick={() => openNoteEditor(ayah)}
-                              title={t("Ajouter ou modifier une note")}
-                              aria-label={t('Note sur le verset {n}', ayah.n)}
+                              title={t.personalNote}
+                              aria-label={t.noteTitleForVerse(surahNumber, ayah.n)}
                               className={`min-h-[44px] min-w-[40px] flex items-center justify-center rounded-lg transition-colors cursor-pointer ${
                                 bookmarkData?.note
-                                  ? 'text-[#0F5C4D]'
-                                  : 'text-[#5A5F66] hover:text-[#1C1E21]'
+                                  ? 'text-[#0F5C4D] dark:text-[#5EC4A6]'
+                                  : 'text-[#5A5F66] dark:text-[#A4ADA8] hover:text-[#1C1E21] dark:hover:text-[#ECE9E2]'
                               }`}
                             >
                               <PenLine className="w-4 h-4" />
@@ -614,20 +748,12 @@ export function SurahReaderScreen({
                                   fr: ayah.fr,
                                 })
                               }
-                              title={
-                                bookmarked
-                                  ? t("Retirer des signets")
-                                  : t("Enregistrer dans les signets")
-                              }
-                              aria-label={
-                                bookmarked
-                                  ? t('Retirer le verset {n} des signets', ayah.n)
-                                  : t('Ajouter le verset {n} aux signets', ayah.n)
-                              }
+                              title={t.navBookmarks}
+                              aria-label={`${t.navBookmarks} ${ayah.n}`}
                               className={`min-h-[44px] min-w-[40px] flex items-center justify-center rounded-lg transition-colors cursor-pointer ${
                                 bookmarked
-                                  ? 'text-[#B8860B]'
-                                  : 'text-[#5A5F66] hover:text-[#B8860B]'
+                                  ? 'text-[#B8860B] dark:text-[#E0AF3E]'
+                                  : 'text-[#5A5F66] dark:text-[#A4ADA8] hover:text-[#B8860B] dark:hover:text-[#E0AF3E]'
                               }`}
                             >
                               <Bookmark
@@ -639,12 +765,12 @@ export function SurahReaderScreen({
                             <button
                               type="button"
                               onClick={() => handleCopyVerse(ayah)}
-                              title={t("Copier le verset")}
-                              aria-label={t('Copier le verset {n}', ayah.n)}
-                              className="min-h-[44px] min-w-[40px] flex items-center justify-center rounded-lg text-[#5A5F66] hover:text-[#1C1E21] transition-colors cursor-pointer"
+                              title="Copier"
+                              aria-label={`Copier ${ayah.n}`}
+                              className="min-h-[44px] min-w-[40px] flex items-center justify-center rounded-lg text-[#5A5F66] dark:text-[#A4ADA8] hover:text-[#1C1E21] dark:hover:text-[#ECE9E2] transition-colors cursor-pointer"
                             >
                               {copiedAyah === ayah.n ? (
-                                <Check className="w-4 h-4 text-[#0F5C4D]" />
+                                <Check className="w-4 h-4 text-[#0F5C4D] dark:text-[#5EC4A6]" />
                               ) : (
                                 <Copy className="w-4 h-4" />
                               )}
@@ -657,13 +783,13 @@ export function SurahReaderScreen({
                           data-arabic
                           lang="ar"
                           dir="rtl"
-                          className={`font-arabic-verse text-right text-[#1C1E21] ${
+                          className={`font-arabic-verse text-right text-[#1C1E21] dark:text-[#ECE9E2] ${
                             ARABIC_SIZE_CLASSES[settings.arabicSize]
                           }`}
                         >
                           {ayah.ar}{' '}
                           <span
-                            className="text-[#B8860B] text-[0.85em] px-1 select-none inline-block"
+                            className="text-[#B8860B] dark:text-[#E0AF3E] text-[0.85em] px-1 select-none inline-block"
                             aria-hidden="true"
                           >
                             ﴿{toArabicIndicDigits(ayah.n)}﴾
@@ -672,61 +798,64 @@ export function SurahReaderScreen({
 
                         {/* French Translation */}
                         {settings.showFrench && (
-                          <p data-translation={settings.translationEdition} lang={settings.translationEdition.slice(0, 2)} dir="ltr" className="font-french-prose text-start [overflow-wrap:anywhere] text-[17px] sm:text-[18px] leading-[29px] sm:leading-[30px] text-[#1C1E21] mt-4">
-                            {ayah.translation || t("translationUnavailable")}
+                          <p
+                            dir="ltr"
+                            className="font-french-prose text-[17px] sm:text-[18px] leading-[29px] sm:leading-[30px] text-[#1C1E21] dark:text-[#E2DFD7] dark:tracking-[0.005em] mt-4"
+                          >
+                            {ayah.fr}
                           </p>
                         )}
 
                         {/* Saved Personal Note Display */}
                         {bookmarkData?.note && editingNoteAyah !== ayah.n && (
-                          <div className="mt-4 bg-[#F2EFE9]/75 rounded-xl px-4 py-3 flex items-start justify-between gap-3">
-                            <div className="text-sm text-[#1C1E21]">
-                              <span className="font-semibold text-xs text-[#0F5C4D] block mb-0.5">
-                                {t("Note personnelle")}
+                          <div className="mt-4 bg-[#F2EFE9]/75 dark:bg-[#232A26] rounded-xl px-4 py-3 flex items-start justify-between gap-3">
+                            <div className="text-sm text-[#1C1E21] dark:text-[#ECE9E2]">
+                              <span className="font-semibold text-xs text-[#0F5C4D] dark:text-[#5EC4A6] block mb-0.5">
+                                {t.personalNote}
                               </span>
-                              <p className="leading-relaxed">{bookmarkData.note}</p>
+                              <p className="font-french-prose leading-relaxed">{bookmarkData.note}</p>
                             </div>
                             <button
                               type="button"
                               onClick={() => openNoteEditor(ayah)}
-                              className="text-xs font-semibold text-[#5A5F66] hover:text-[#0F5C4D] shrink-0 py-1 cursor-pointer"
+                              className="text-xs font-semibold text-[#5A5F66] dark:text-[#A4ADA8] hover:text-[#0F5C4D] dark:hover:text-[#5EC4A6] shrink-0 py-1 cursor-pointer"
                             >
-                              {t("Modifier")}
+                              {t.edit}
                             </button>
                           </div>
                         )}
 
                         {/* Inline Note Editor */}
                         {editingNoteAyah === ayah.n && (
-                          <div className="mt-4 bg-white border border-[#E6E1D8] rounded-xl p-4">
+                          <div className="mt-4 bg-white dark:bg-[#1A201D] border border-[#E6E1D8] dark:border-[#2C3530] rounded-xl p-4">
                             <label
                               htmlFor={`note-input-${ayah.n}`}
-                              className="block text-xs font-semibold text-[#1C1E21] mb-2"
+                              className="block text-xs font-semibold text-[#1C1E21] dark:text-[#ECE9E2] mb-2"
                             >
-                              {t("Note personnelle sur le verset")} {surahNumber}:{ayah.n}
+                              {t.noteTitleForVerse(surahNumber, ayah.n)}
                             </label>
                             <textarea
                               id={`note-input-${ayah.n}`}
                               rows={3}
                               value={noteDraft}
                               onChange={(e) => setNoteDraft(e.target.value)}
-                              placeholder={t("Écrivez votre réflexion ou un rappel personnel...")}
-                              className="w-full p-3 bg-[#FAF8F5] border border-[#E6E1D8] rounded-lg text-sm text-[#1C1E21] focus:border-[#0F5C4D] focus:outline-none resize-y"
+                              placeholder={t.notePlaceholder}
+                              className="font-french-prose w-full p-3 bg-[#FAF8F5] dark:bg-[#121614] border border-[#E6E1D8] dark:border-[#2C3530] rounded-lg text-sm text-[#1C1E21] dark:text-[#ECE9E2] placeholder:text-[#5A5F66] dark:placeholder:text-[#A4ADA8] focus:border-[#0F5C4D] dark:focus:border-[#5EC4A6] focus:outline-none resize-y"
                             />
                             <div className="mt-3 flex items-center justify-end gap-2">
                               <button
                                 type="button"
                                 onClick={() => setEditingNoteAyah(null)}
-                                className="min-h-[40px] px-4 py-1.5 text-xs font-semibold text-[#5A5F66] hover:text-[#1C1E21] rounded-lg cursor-pointer"
+                                className="min-h-[40px] px-4 py-1.5 text-xs font-semibold text-[#5A5F66] dark:text-[#A4ADA8] hover:text-[#1C1E21] dark:hover:text-[#ECE9E2] rounded-lg cursor-pointer"
                               >
-                                {t("Annuler")}
+                                {t.cancel}
                               </button>
                               <button
                                 type="button"
                                 onClick={() => commitNote(ayah)}
-                                className="min-h-[40px] px-4 py-1.5 text-xs font-semibold bg-[#0F5C4D] hover:bg-[#004337] text-white rounded-lg cursor-pointer"
+                                className="min-h-[40px] px-4 py-1.5 text-xs font-semibold bg-[#0F5C4D] hover:bg-[#004337] dark:hover:bg-[#14725F] text-white rounded-lg cursor-pointer"
                               >
-                                {t("Enregistrer la note")}
+                                {t.saveNote}
                               </button>
                             </div>
                           </div>
@@ -746,7 +875,7 @@ export function SurahReaderScreen({
                   <button
                     type="button"
                     onClick={() => onChangeSurah(surahNumber - 1)}
-                    className="min-h-[48px] px-4 py-2.5 bg-white border border-[#E6E1D8] hover:border-[#0F5C4D] rounded-xl inline-flex items-center gap-2 text-sm font-semibold text-[#1C1E21] hover:text-[#0F5C4D] transition-colors cursor-pointer"
+                    className="min-h-[48px] px-4 py-2.5 bg-white dark:bg-[#1A201D] border border-[#E6E1D8] dark:border-[#2C3530] hover:border-[#0F5C4D] dark:hover:border-[#5EC4A6] rounded-xl inline-flex items-center gap-2 text-sm font-semibold text-[#1C1E21] dark:text-[#ECE9E2] hover:text-[#0F5C4D] dark:hover:text-[#5EC4A6] transition-colors cursor-pointer"
                   >
                     <ChevronLeft className="w-4 h-4 shrink-0 rtl:rotate-180" />
                     <span className="truncate">
@@ -761,7 +890,7 @@ export function SurahReaderScreen({
                   <button
                     type="button"
                     onClick={() => onChangeSurah(surahNumber + 1)}
-                    className="min-h-[48px] px-4 py-2.5 bg-white border border-[#E6E1D8] hover:border-[#0F5C4D] rounded-xl inline-flex items-center gap-2 text-sm font-semibold text-[#1C1E21] hover:text-[#0F5C4D] transition-colors cursor-pointer ml-auto"
+                    className="min-h-[48px] px-4 py-2.5 bg-white dark:bg-[#1A201D] border border-[#E6E1D8] dark:border-[#2C3530] hover:border-[#0F5C4D] dark:hover:border-[#5EC4A6] rounded-xl inline-flex items-center gap-2 text-sm font-semibold text-[#1C1E21] dark:text-[#ECE9E2] hover:text-[#0F5C4D] dark:hover:text-[#5EC4A6] transition-colors cursor-pointer ml-auto"
                   >
                     <span className="truncate">
                       {getSurahSummary(surahNumber + 1).transliteration}
@@ -775,18 +904,18 @@ export function SurahReaderScreen({
 
           {/* Desktop Quiet Reading Controls Sidebar */}
           <aside
-            aria-label={t("Outils de lecture")}
+            aria-label={t.readingSettings}
             className="hidden lg:block lg:col-span-4 sticky top-24 space-y-4"
           >
-            <div className="bg-white border border-[#E6E1D8] rounded-2xl p-6">
-              <h2 className="text-sm font-semibold text-[#1C1E21] mb-4">
-                {t("Changer de sourate")}
+            <div className="bg-white dark:bg-[#1A201D] border border-[#E6E1D8] dark:border-[#2C3530] rounded-2xl p-6">
+              <h2 className="text-sm font-semibold text-[#1C1E21] dark:text-[#ECE9E2] mb-4">
+                {t.changeSurah}
               </h2>
               <select
-                aria-label={t("Sélectionner une sourate")}
+                aria-label={t.changeSurah}
                 value={surahNumber}
                 onChange={(e) => onChangeSurah(Number(e.target.value))}
-                className="w-full min-h-[44px] px-3 py-2 bg-[#F2EFE9] text-sm font-medium text-[#1C1E21] rounded-lg border border-transparent focus:bg-white focus:border-[#0F5C4D] focus:outline-none cursor-pointer"
+                className="w-full min-h-[44px] px-3 py-2 bg-[#F2EFE9] dark:bg-[#232A26] text-sm font-medium text-[#1C1E21] dark:text-[#ECE9E2] rounded-lg border border-transparent focus:bg-white dark:focus:bg-[#1A201D] focus:border-[#0F5C4D] dark:focus:border-[#5EC4A6] focus:outline-none cursor-pointer"
               >
                 {SURAHS_INDEX.map((s) => (
                   <option key={s.number} value={s.number}>
@@ -795,16 +924,16 @@ export function SurahReaderScreen({
                 ))}
               </select>
 
-              <div className="mt-6 pt-5 border-t border-[#E6E1D8]">
-                <h2 className="text-sm font-semibold text-[#1C1E21] mb-4">
-                  {t("Confort de lecture")}
+              <div className="mt-6 pt-5 border-t border-[#E6E1D8] dark:border-[#2C3530]">
+                <h2 className="text-sm font-semibold text-[#1C1E21] dark:text-[#ECE9E2] mb-4">
+                  {t.readingSettings}
                 </h2>
                 {renderSettingsControls("desktop")}
               </div>
 
-              <div className="mt-6 pt-5 border-t border-[#E6E1D8] flex items-center justify-between text-xs text-[#5A5F66] tabular-nums">
-                <span>{t("Position enregistrée")}</span>
-                <span className="font-semibold text-[#1C1E21]">
+              <div className="mt-6 pt-5 border-t border-[#E6E1D8] dark:border-[#2C3530] flex items-center justify-between text-xs text-[#5A5F66] dark:text-[#A4ADA8] tabular-nums">
+                <span>{t.savedPositionLabel}</span>
+                <span className="font-semibold text-[#1C1E21] dark:text-[#ECE9E2]">
                   {getSurahSummary(readingProgress.surahNumber).transliteration} (v.{' '}
                   {readingProgress.ayahNumber})
                 </span>
@@ -817,28 +946,28 @@ export function SurahReaderScreen({
       {/* Mobile Bottom Sheet for Reading Settings */}
       {mobileSettingsOpen && (
         <div
-          className="lg:hidden fixed inset-0 z-50 flex items-end bg-black/45 backdrop-blur-xs"
+          className="md:hidden fixed inset-0 z-50 flex items-end bg-black/50 backdrop-blur-xs"
           onClick={() => setMobileSettingsOpen(false)}
         >
           <div
             ref={dialogRef}
             role="dialog"
             aria-modal="true"
-            aria-label={t("Paramètres de lecture")}
+            aria-label={t.readingSettings}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-h-[85dvh] overflow-y-auto bg-white rounded-t-3xl p-6 pb-8 border-t border-[#E6E1D8]"
+            className="w-full max-h-[85vh] overflow-y-auto bg-white dark:bg-[#1A201D] rounded-t-3xl p-6 pb-8 border-t border-[#E6E1D8] dark:border-[#2C3530]"
           >
-            <div className="w-10 h-1.5 bg-[#D9DADE] rounded-full mx-auto mb-5" />
+            <div className="w-10 h-1.5 bg-[#D9DADE] dark:bg-[#3A443F] rounded-full mx-auto mb-5" />
             <div className="flex items-center justify-between mb-5">
-              <h2 className="font-editorial text-lg font-semibold text-[#1C1E21]">
-                {t("Paramètres de lecture")}
+              <h2 className="font-editorial text-lg font-semibold text-[#1C1E21] dark:text-[#ECE9E2]">
+                {t.readingSettings}
               </h2>
               <button
                 type="button"
                 ref={closeSettingsButton}
                 onClick={() => setMobileSettingsOpen(false)}
-                aria-label={t("Fermer")}
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[#5A5F66]"
+                aria-label={t.cancel}
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[#5A5F66] dark:text-[#A4ADA8]"
               >
                 <X className="w-5 h-5" />
               </button>
