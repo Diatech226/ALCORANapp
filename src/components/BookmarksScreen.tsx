@@ -1,3 +1,4 @@
+import { useInterfaceLanguage, useLanguage } from '../i18n';
 import {
   ArrowRight,
   Bookmark,
@@ -22,9 +23,9 @@ interface BookmarksScreenProps {
 
 type BookmarkFilter = 'all' | 'with-notes';
 
-function formatFrenchDate(isoDate: string): string {
+function formatDate(isoDate: string, language: string): string {
   try {
-    return new Intl.DateTimeFormat('fr-FR', {
+    return new Intl.DateTimeFormat(language, {
       day: 'numeric',
       month: 'short',
       year: 'numeric',
@@ -42,6 +43,8 @@ export function BookmarksScreen({
   onUpdateNote,
   onGoToSurahs,
 }: BookmarksScreenProps) {
+  const t = useLanguage();
+  const language = useInterfaceLanguage();
   const [searchQuery, setSearchQuery] = useState('');
   const [filterMode, setFilterMode] = useState<BookmarkFilter>('all');
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -96,30 +99,29 @@ export function BookmarksScreen({
       {/* Page Title */}
       <div className="mb-6">
         <p className="md:hidden text-xs font-semibold text-[#0F5C4D] mb-1">
-          Vos repères personnels
+          {t("Vos repères personnels")}
         </p>
         <h1 className="font-editorial text-[26px] sm:text-[28px] leading-9 font-semibold text-[#1C1E21]">
-          Signets et notes
+          {t("Signets et notes")}
         </h1>
         <p className="text-sm text-[#5A5F66] mt-1 tabular-nums">
-          {bookmarks.length} verset{bookmarks.length > 1 ? 's' : ''} enregistré
-          {bookmarks.length > 1 ? 's' : ''} · {notesCount} avec note personnelle
+          {t("Signets enregistrés : {n}", bookmarks.length)} · {t("Avec une note : {n}", notesCount)}
         </p>
       </div>
 
       {/* Reading Position Card */}
-      <section aria-label="Dernière position de lecture" className="mb-8">
+      <section aria-label={t("Dernière position de lecture")} className="mb-8">
         <div className="bg-white border border-[#E6E1D8] rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="min-w-0">
             <p className="text-xs font-semibold text-[#0F5C4D]">
-              Position de lecture sauvegardée
+              {t("Position de lecture sauvegardée")}
             </p>
             <h2 className="font-editorial text-xl font-semibold text-[#1C1E21] mt-1">
               {progressSurah.number}. {progressSurah.transliteration} —{' '}
-              {progressSurah.frenchTitle}
+              {language === "fr" ? progressSurah.frenchTitle : progressSurah.transliteration}
             </h2>
             <p className="text-sm text-[#5A5F66] mt-0.5 tabular-nums">
-              Verset {readingProgress.ayahNumber} sur {progressSurah.ayahCount} · Juz{' '}
+              {t("Verset")} {readingProgress.ayahNumber} {t("sur")} {progressSurah.ayahCount} · {t("Juz")}{' '}
               {progressSurah.juz}
             </p>
           </div>
@@ -131,7 +133,7 @@ export function BookmarksScreen({
             }
             className="min-h-[48px] px-5 py-2.5 bg-[#0F5C4D] hover:bg-[#004337] text-white text-sm font-semibold rounded-lg inline-flex items-center justify-center gap-2 transition-colors shrink-0 cursor-pointer"
           >
-            <span>Reprendre à ce verset</span>
+            <span>{t("Reprendre à ce verset")}</span>
             <ArrowRight className="w-4 h-4" />
           </button>
         </div>
@@ -139,7 +141,7 @@ export function BookmarksScreen({
 
       {/* Search & Filter Controls */}
       {bookmarks.length > 0 && (
-        <section aria-label="Filtrer les signets" className="mb-6 space-y-3">
+        <section aria-label={t("Filtrer les signets")} className="mb-6 space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="relative flex-1 max-w-md">
               <Search className="w-4 h-4 text-[#5A5F66] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -147,15 +149,15 @@ export function BookmarksScreen({
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Rechercher dans vos signets et notes..."
-                aria-label="Rechercher dans les signets"
+                placeholder={t("Rechercher dans vos signets et notes...")}
+                aria-label={t("Rechercher dans les signets")}
                 className="w-full min-h-[44px] pl-10 pr-10 py-2 bg-[#F2EFE9] text-sm text-[#1C1E21] placeholder:text-[#5A5F66] rounded-lg border border-transparent focus:bg-white focus:border-[#0F5C4D] focus:outline-none transition-colors"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  aria-label="Effacer la recherche"
+                  aria-label={t("Effacer la recherche")}
                   className="min-h-[44px] min-w-[44px] flex items-center justify-center absolute right-0 top-1/2 -translate-y-1/2 text-[#5A5F66] cursor-pointer"
                 >
                   <X className="w-4 h-4" />
@@ -165,7 +167,7 @@ export function BookmarksScreen({
 
             <div
               role="group"
-              aria-label="Filtrer les signets"
+              aria-label={t("Filtrer les signets")}
               className="inline-flex items-center gap-1 p-1 bg-[#F2EFE9] rounded-lg self-start"
             >
               <button
@@ -177,7 +179,7 @@ export function BookmarksScreen({
                     : 'text-[#5A5F66] hover:text-[#1C1E21]'
                 }`}
               >
-                Tous ({bookmarks.length})
+                {t("Tous (")}{bookmarks.length})
               </button>
               <button
                 type="button"
@@ -188,7 +190,7 @@ export function BookmarksScreen({
                     : 'text-[#5A5F66] hover:text-[#1C1E21]'
                 }`}
               >
-                Avec notes ({notesCount})
+                {t("Avec notes (")}{notesCount})
               </button>
             </div>
           </div>
@@ -202,11 +204,10 @@ export function BookmarksScreen({
             <Bookmark className="w-5 h-5" />
           </div>
           <h2 className="font-editorial text-xl font-semibold text-[#1C1E21]">
-            Aucun signet enregistré
+            {t("Aucun signet enregistré")}
           </h2>
           <p className="text-sm text-[#5A5F66] max-w-md mx-auto mt-1.5">
-            Lors de votre lecture, touchez l’icône signet à côté d’un verset pour le retrouver
-            ici et y associer une note personnelle.
+            {t("Lors de votre lecture, touchez l’icône signet à côté d’un verset pour le retrouver\n            ici et y associer une note personnelle.")}
           </p>
           <button
             type="button"
@@ -214,13 +215,13 @@ export function BookmarksScreen({
             className="mt-6 min-h-[48px] px-5 py-2.5 bg-[#0F5C4D] hover:bg-[#004337] text-white text-sm font-semibold rounded-lg inline-flex items-center gap-2 transition-colors cursor-pointer"
           >
             <BookOpen className="w-4 h-4" />
-            <span>Parcourir les sourates</span>
+            <span>{t("Parcourir les sourates")}</span>
           </button>
         </div>
       ) : filteredBookmarks.length === 0 ? (
         <div className="bg-white border border-[#E6E1D8] rounded-2xl p-10 text-center">
           <p className="font-editorial text-lg font-semibold text-[#1C1E21]">
-            Aucun signet ne correspond à ce filtre
+            {t("Aucun signet ne correspond à ce filtre")}
           </p>
           <button
             type="button"
@@ -230,11 +231,11 @@ export function BookmarksScreen({
             }}
             className="mt-4 min-h-[44px] px-4 py-2 text-sm font-semibold text-[#0F5C4D] border border-[#E6E1D8] rounded-lg cursor-pointer"
           >
-            Tout afficher
+            {t("Tout afficher")}
           </button>
         </div>
       ) : (
-        <section aria-label="Liste des signets" className="space-y-4">
+        <section aria-label={t("Liste des signets")} className="space-y-4">
           {filteredBookmarks.map((b) => {
             const surah = getSurahSummary(b.surahNumber);
             const isEditing = editingId === b.id;
@@ -253,12 +254,12 @@ export function BookmarksScreen({
                       className="text-left group cursor-pointer"
                     >
                       <h3 className="font-editorial text-lg font-semibold text-[#1C1E21] group-hover:text-[#0F5C4D] transition-colors">
-                        {surah.number}. {surah.transliteration} — {surah.frenchTitle}
+                        {surah.number}. {surah.transliteration}{language === "fr" && ` — ${surah.frenchTitle}`}
                       </h3>
                     </button>
                     <p className="text-xs text-[#5A5F66] mt-0.5 tabular-nums">
-                      Verset {b.ayahNumber} · Juz {b.juz} · Enregistré le{' '}
-                      {formatFrenchDate(b.createdAt)}
+                      {t("Verset")} {b.ayahNumber} · {t("Juz")} {b.juz} · Enregistré le{' '}
+                      {formatDate(b.createdAt, language)}
                     </p>
                   </div>
 
@@ -268,14 +269,14 @@ export function BookmarksScreen({
                       onClick={() => onOpenAyah(b.surahNumber, b.ayahNumber)}
                       className="min-h-[44px] px-3 text-xs font-semibold text-[#0F5C4D] hover:bg-[#0F5C4D]/8 rounded-lg inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                     >
-                      <span>Lire</span>
+                      <span>{t("Lire")}</span>
                       <ArrowRight className="w-3.5 h-3.5" />
                     </button>
 
                     <button
                       type="button"
                       onClick={() => startEditing(b)}
-                      aria-label={`Modifier la note du verset ${b.surahNumber}:${b.ayahNumber}`}
+                      aria-label={t('Modifier la note du verset {n}', `${b.surahNumber}:${b.ayahNumber}`)}
                       className="min-h-[44px] min-w-[40px] flex items-center justify-center text-[#5A5F66] hover:text-[#1C1E21] rounded-lg transition-colors cursor-pointer"
                     >
                       <PenLine className="w-4 h-4" />
@@ -284,7 +285,7 @@ export function BookmarksScreen({
                     <button
                       type="button"
                       onClick={() => onRemoveBookmark(b.id)}
-                      aria-label={`Supprimer le signet ${b.surahNumber}:${b.ayahNumber}`}
+                      aria-label={t('Supprimer le signet {n}', `${b.surahNumber}:${b.ayahNumber}`)}
                       className="min-h-[44px] min-w-[40px] flex items-center justify-center text-[#5A5F66] hover:text-[#BA1A1A] rounded-lg transition-colors cursor-pointer"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -316,14 +317,14 @@ export function BookmarksScreen({
                       htmlFor={`bm-note-${b.id}`}
                       className="block text-xs font-semibold text-[#1C1E21] mb-2"
                     >
-                      Note personnelle
+                      {t("Note personnelle")}
                     </label>
                     <textarea
                       id={`bm-note-${b.id}`}
                       rows={3}
                       value={noteDraft}
                       onChange={(e) => setNoteDraft(e.target.value)}
-                      placeholder="Ajouter une réflexion personnelle..."
+                      placeholder={t("Ajouter une réflexion personnelle...")}
                       className="w-full p-3 bg-[#FAF8F5] border border-[#E6E1D8] rounded-lg text-sm text-[#1C1E21] focus:border-[#0F5C4D] focus:outline-none"
                     />
                     <div className="mt-3 flex justify-end gap-2">
@@ -332,14 +333,14 @@ export function BookmarksScreen({
                         onClick={() => setEditingId(null)}
                         className="min-h-[40px] px-4 py-1.5 text-xs font-semibold text-[#5A5F66] cursor-pointer"
                       >
-                        Annuler
+                        {t("Annuler")}
                       </button>
                       <button
                         type="button"
                         onClick={() => saveEdit(b)}
                         className="min-h-[40px] px-4 py-1.5 text-xs font-semibold bg-[#0F5C4D] hover:bg-[#004337] text-white rounded-lg cursor-pointer"
                       >
-                        Enregistrer
+                        {t("Enregistrer")}
                       </button>
                     </div>
                   </div>
@@ -347,7 +348,7 @@ export function BookmarksScreen({
                   b.note && (
                     <div className="mt-4 bg-[#F2EFE9]/75 rounded-xl px-4 py-3 text-sm text-[#1C1E21]">
                       <span className="block text-xs font-semibold text-[#0F5C4D] mb-0.5">
-                        Note personnelle
+                        {t("Note personnelle")}
                       </span>
                       <p className="leading-relaxed">{b.note}</p>
                     </div>

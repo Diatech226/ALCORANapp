@@ -1,3 +1,4 @@
+import { LanguageContext, languages, translate } from './i18n';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BookmarksScreen } from './components/BookmarksScreen';
 import { AudioTrackState, MiniAudioPlayer } from './components/MiniAudioPlayer';
@@ -5,7 +6,8 @@ import { SurahListScreen } from './components/SurahListScreen';
 import { SurahReaderScreen } from './components/SurahReaderScreen';
 import { TopNav } from './components/TopNav';
 import { useQuranStore } from './hooks/useQuranStore';
-import { fetchSurahDetail, getAudioUrls } from './services/quranService';
+import { getAudioUrls, getGlobalAyahNumber } from './services/quranService';
+import { getSurahSummary } from './data/surahsIndex';
 import { Ayah, ScreenId } from './types/quran';
 
 export default function App() {
@@ -32,171 +34,110 @@ export default function App() {
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioTrackRef = useRef<AudioTrackState | null>(null);
-  const reciterRef = useRef<string>(settings.reciterId);
-  const fallbackUrlRef = useRef<string | null>(null);
+  const stopSource = useRef<(() => void) | null>(null);
+  const toggleSource = useRef<(() => void) | null>(null);
+  const wantsPlayback = useRef(false);
+  const reciterRef = useRef(settings.reciterId);
 
-  useEffect(() => {
-    audioTrackRef.current = audioTrack;
-  }, [audioTrack]);
+  const publishTrack = useCallback((track: AudioTrackState | null) => {
+    audioTrackRef.current = track;
+    setAudioTrack(track);
+  }, []);
 
-  useEffect(() => {
-    reciterRef.current = settings.reciterId;
-  }, [settings.reciterId]);
+  const playAyahTrack = useCallback(function play(surahNumber: number, ayahNumber: number, autoplay = true) {
+    const totalAyahs = getSurahSummary(surahNumber).ayahCount;
+    const globalAyahNumber = getGlobalAyahNumber(surahNumber, ayahNumber);
+    if (!globalAyahNumber) return;
+    stopSource.current?.();
+    wantsPlayback.current = autoplay;
+    const track = { surahNumber, ayahNumber, totalAyahs, globalAyahNumber, isPlaying: false, progressPercent: 0 };
+    publishTrack(track);
+    const urls = getAudioUrls(reciterRef.current, surahNumber, ayahNumber, globalAyahNumber);
 
-  const startAudioPlayback = useCallback(
-    (surahNum: number, ayahNum: number, totalAyahs: number, globalAyahNum: number) => {
-      if (!audioRef.current) {
-        audioRef.current = new Audio();
-      }
-      const audio = audioRef.current;
-      const urls = getAudioUrls(reciterRef.current, surahNum, ayahNum, globalAyahNum);
-      fallbackUrlRef.current = urls.fallback;
-      audio.src = urls.primary;
-      audio.load();
-
-      setAudioTrack({
-        surahNumber: surahNum,
-        ayahNumber: ayahNum,
-        totalAyahs,
-        globalAyahNumber: globalAyahNum,
-        isPlaying: true,
-        progressPercent: 0,
-      });
-
-      audio.play().catch(() => {
-        if (fallbackUrlRef.current && audio.src !== fallbackUrlRef.current) {
-          const fb = fallbackUrlRef.current;
-          fallbackUrlRef.current = null;
-          audio.src = fb;
-          audio.load();
-          audio.play().catch(() => {
-            setAudioTrack((prev) =>
-              prev
-                ? {
-                    ...prev,
-                    isPlaying: false,
-                    errorMessage: 'Flux audio indisponible hors ligne',
-                  }
-                : null
-            );
-          });
-        } else {
-          setAudioTrack((prev) =>
-            prev
-              ? {
-                  ...prev,
-                  isPlaying: false,
-                  errorMessage: 'Flux audio indisponible hors ligne',
-                }
-              : null
-          );
+    function loadSource(fallback: boolean) {
+      const audio = new Audio();
+      audioRef.current = audio;
+      let attempt = 0;
+      const current = () => audioRef.current === audio;
+      const update = (patch: Partial<AudioTrackState>) => {
+        if (current() && audioTrackRef.current) publishTrack({ ...audioTrackRef.current, ...patch });
+      };
+      const fail = () => {
+        if (!current()) return;
+        stopSource.current?.();
+        if (!fallback) loadSource(true);
+        else {
+          wantsPlayback.current = false;
+          publishTrack({ ...track, errorMessage: 'audioUnavailable' });
         }
-      });
-    },
-    []
-  );
-
-  const playAyahTrack = useCallback(
-    async (surahNum: number, ayahNum: number) => {
-      try {
-        const surah = await fetchSurahDetail(surahNum);
-        const ayah = surah.ayahs.find((a) => a.n === ayahNum);
-        if (!ayah) return;
-        startAudioPlayback(surahNum, ayah.n, surah.ayahs.length, ayah.g);
-      } catch {
-        setAudioTrack((prev) =>
-          prev
-            ? {
-                ...prev,
-                isPlaying: false,
-                errorMessage: 'Flux audio indisponible hors ligne',
-              }
-            : null
-        );
-      }
-    },
-    [startAudioPlayback]
-  );
-
-  // Wire persistent HTML5 Audio element listeners
-  useEffect(() => {
-    if (!audioRef.current) {
-      audioRef.current = new Audio();
-    }
-    const audio = audioRef.current;
-
-    const handleTimeUpdate = () => {
-      if (!audio.duration || Number.isNaN(audio.duration)) return;
-      const pct = (audio.currentTime / audio.duration) * 100;
-      setAudioTrack((prev) => (prev ? { ...prev, progressPercent: pct } : null));
-    };
-
-    const handleEnded = () => {
-      const current = audioTrackRef.current;
-      if (!current) return;
-      if (current.ayahNumber < current.totalAyahs) {
-        playAyahTrack(current.surahNumber, current.ayahNumber + 1);
-      } else {
-        setAudioTrack((prev) =>
-          prev ? { ...prev, isPlaying: false, progressPercent: 100 } : null
-        );
-      }
-    };
-
-    const handleError = () => {
-      if (fallbackUrlRef.current) {
-        const fb = fallbackUrlRef.current;
-        fallbackUrlRef.current = null;
-        audio.src = fb;
-        audio.load();
-        audio.play().catch(() => {
-          setAudioTrack((prev) =>
-            prev
-              ? {
-                  ...prev,
-                  isPlaying: false,
-                  errorMessage: 'Impossible de lire le flux audio',
-                }
-              : null
-          );
+      };
+      const resume = () => {
+        const id = ++attempt;
+        audio.play().catch((error) => {
+          if (id === attempt && wantsPlayback.current && error?.name !== 'AbortError') fail();
         });
-        return;
-      }
-
-      setAudioTrack((prev) =>
-        prev
-          ? {
-              ...prev,
-              isPlaying: false,
-              errorMessage: 'Impossible de lire le flux audio',
-            }
-          : null
-      );
-    };
-
-    audio.addEventListener('timeupdate', handleTimeUpdate);
-    audio.addEventListener('ended', handleEnded);
-    audio.addEventListener('error', handleError);
-
-    return () => {
-      audio.removeEventListener('timeupdate', handleTimeUpdate);
-      audio.removeEventListener('ended', handleEnded);
-      audio.removeEventListener('error', handleError);
-    };
-  }, [playAyahTrack]);
-
-  // Reload track if user switches reciter while a track is active
-  useEffect(() => {
-    const current = audioTrackRef.current;
-    if (current && current.isPlaying) {
-      playAyahTrack(current.surahNumber, current.ayahNumber);
+      };
+      const onPlaying = () => {
+        if (wantsPlayback.current && !audio.paused) update({ isPlaying: true });
+      };
+      const onPause = () => update({ isPlaying: false });
+      const onTime = () => {
+        if (Number.isFinite(audio.duration) && audio.duration > 0) {
+          update({ progressPercent: audio.currentTime / audio.duration * 100 });
+        }
+      };
+      const onEnded = () => {
+        if (!current() || !wantsPlayback.current) return;
+        if (ayahNumber < totalAyahs) play(surahNumber, ayahNumber + 1);
+        else {
+          wantsPlayback.current = false;
+          update({ isPlaying: false, progressPercent: 100 });
+        }
+      };
+      const events = { playing: onPlaying, pause: onPause, timeupdate: onTime, ended: onEnded, error: fail };
+      for (const [event, handler] of Object.entries(events)) audio.addEventListener(event, handler);
+      toggleSource.current = () => {
+        wantsPlayback.current = !wantsPlayback.current;
+        if (wantsPlayback.current) {
+          if (audio.ended) audio.currentTime = 0;
+          resume();
+        } else {
+          attempt++;
+          audio.pause();
+          if (audioTrackRef.current?.isPlaying) window.scrollTo({ top: window.scrollY, behavior: "instant" });
+          onPause();
+        }
+      };
+      stopSource.current = () => {
+        audioRef.current = null;
+        toggleSource.current = null;
+        stopSource.current = null;
+        for (const [event, handler] of Object.entries(events)) audio.removeEventListener(event, handler);
+        audio.pause();
+        audio.removeAttribute('src');
+        audio.load();
+      };
+      update({ isPlaying: false });
+      audio.src = fallback ? urls.fallback : urls.primary;
+      if (wantsPlayback.current) resume();
     }
+    loadSource(false);
+  }, [publishTrack]);
+
+  useEffect(() => {
+    if (reciterRef.current === settings.reciterId) return;
+    reciterRef.current = settings.reciterId;
+    const track = audioTrackRef.current;
+    if (track) playAyahTrack(track.surahNumber, track.ayahNumber, wantsPlayback.current);
   }, [settings.reciterId, playAyahTrack]);
+
+  useEffect(() => () => stopSource.current?.(), []);
 
   const handleOpenSurah = useCallback(
     (surahNumber: number, ayahNumber?: number) => {
       setActiveSurahNumber(surahNumber);
       setTargetAyahNumber(ayahNumber ?? null);
+    if (ayahNumber == null) window.scrollTo({ top: 0, behavior: "instant" });
       setActiveScreen('reader');
       updateProgress(surahNumber, ayahNumber ?? 1);
     },
@@ -212,68 +153,60 @@ export default function App() {
     handleOpenSurah(readingProgress.surahNumber, readingProgress.ayahNumber);
   }, [handleOpenSurah, readingProgress]);
 
-  const handlePlayAyahFromReader = useCallback(
-    (surahNumber: number, ayah: Ayah, totalAyahs: number) => {
-      startAudioPlayback(surahNumber, ayah.n, totalAyahs, ayah.g);
-    },
-    [startAudioPlayback]
-  );
+  const handlePlayAyahFromReader = useCallback((surahNumber: number, ayah: Ayah) => {
+    playAyahTrack(surahNumber, ayah.n);
+  }, [playAyahTrack]);
 
   const handleToggleAudioPlay = useCallback(() => {
-    const audio = audioRef.current;
-    const current = audioTrackRef.current;
-    if (!audio || !current) return;
-
-    if (current.isPlaying) {
-      audio.pause();
-      setAudioTrack((prev) => (prev ? { ...prev, isPlaying: false } : null));
-    } else {
-      audio
-        .play()
-        .then(() => {
-          setAudioTrack((prev) =>
-            prev ? { ...prev, isPlaying: true, errorMessage: undefined } : null
-          );
-        })
-        .catch(() => {
-          setAudioTrack((prev) =>
-            prev
-              ? {
-                  ...prev,
-                  isPlaying: false,
-                  errorMessage: 'Flux audio indisponible hors ligne',
-                }
-              : null
-          );
-        });
+    if (toggleSource.current) {
+      toggleSource.current();
+    } else if (audioTrackRef.current) {
+      const { surahNumber, ayahNumber } = audioTrackRef.current;
+      playAyahTrack(surahNumber, ayahNumber);
     }
-  }, []);
+  }, [playAyahTrack]);
 
   const handlePrevAyah = useCallback(() => {
     const current = audioTrackRef.current;
-    if (!current || current.ayahNumber <= 1) return;
-    playAyahTrack(current.surahNumber, current.ayahNumber - 1);
+    if (current && current.ayahNumber > 1) playAyahTrack(current.surahNumber, current.ayahNumber - 1);
   }, [playAyahTrack]);
 
   const handleNextAyah = useCallback(() => {
     const current = audioTrackRef.current;
-    if (!current || current.ayahNumber >= current.totalAyahs) return;
-    playAyahTrack(current.surahNumber, current.ayahNumber + 1);
+    if (current && current.ayahNumber < current.totalAyahs) playAyahTrack(current.surahNumber, current.ayahNumber + 1);
   }, [playAyahTrack]);
 
   const handleCloseAudio = useCallback(() => {
-    if (audioRef.current) {
-      audioRef.current.pause();
-      audioRef.current.src = '';
-    }
-    setAudioTrack(null);
-  }, []);
+    wantsPlayback.current = false;
+    stopSource.current?.();
+    publishTrack(null);
+  }, [publishTrack]);
 
   const clearTargetAyah = useCallback(() => {
     setTargetAyahNumber(null);
   }, []);
 
+  const language = settings.language ?? 'fr';
+  useEffect(() => {
+    document.title = translate(language, "Le Noble Coran");
+    document.documentElement.lang = language;
+    document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
+  }, [language]);
+
+  if (!settings.language) return (
+    <main className="min-h-screen grid place-items-center bg-[#FAF8F5] px-5">
+      <div className="w-full max-w-sm space-y-4 rounded-2xl bg-white p-6">
+        <h1 className="text-xl font-semibold">Choisissez votre langue · Choose your language</h1>
+        {languages.map(([id, name]) => (
+          <button key={id} lang={id} className="block min-h-11 w-full rounded-lg border"
+            onClick={() => updateSettings({ language: id })}>{name}</button>
+        ))}
+      </div>
+    </main>
+  );
+
   return (
+    <LanguageContext.Provider value={language}>
     <div className="min-h-screen bg-[#FAF8F5] text-[#1C1E21]">
       <TopNav
         activeScreen={activeScreen}
@@ -334,5 +267,6 @@ export default function App() {
         />
       )}
     </div>
+    </LanguageContext.Provider>
   );
 }

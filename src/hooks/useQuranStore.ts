@@ -18,6 +18,8 @@ const DEFAULT_PROGRESS: ReadingProgress = {
 
 const DEFAULT_SETTINGS: ReaderSettings = {
   showFrench: true,
+  translationEdition: "fr.hamidullah",
+  language: null,
   arabicSize: 'comfortable',
   reciterId: 'ar.alafasy',
 };
@@ -40,9 +42,14 @@ export function useQuranStore() {
     safeReadJson<ReadingProgress>(STORAGE_KEYS.progress, DEFAULT_PROGRESS)
   );
   const [settings, setSettings] = useState<ReaderSettings>(() => {
-    const stored = safeReadJson<ReaderSettings>(STORAGE_KEYS.settings, DEFAULT_SETTINGS);
+    const stored = { ...DEFAULT_SETTINGS, ...safeReadJson<ReaderSettings>(STORAGE_KEYS.settings, DEFAULT_SETTINGS) };
     const validReciter = RECITERS.some((r) => r.id === stored.reciterId);
-    return validReciter ? stored : { ...stored, reciterId: DEFAULT_SETTINGS.reciterId };
+    return {
+      ...stored,
+      reciterId: validReciter ? stored.reciterId : DEFAULT_SETTINGS.reciterId,
+      language: stored.language && ['fr', 'en', 'ar', 'ff'].includes(stored.language) ? stored.language : null,
+      translationEdition: stored.translationEdition === 'en.pickthall' ? 'en.pickthall' : 'fr.hamidullah',
+    };
   });
 
   useEffect(() => {

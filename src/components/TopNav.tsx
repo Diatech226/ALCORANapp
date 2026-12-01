@@ -1,3 +1,4 @@
+import { useLanguage } from '../i18n';
 import { BookOpen, Bookmark, List } from 'lucide-react';
 import { ScreenId } from '../types/quran';
 
@@ -14,6 +15,7 @@ export function TopNav({
   onResumeReading,
   bookmarkCount,
 }: TopNavProps) {
+  const t = useLanguage();
   return (
     <>
       {/* Desktop 3-Zone Top Bar */}
@@ -25,11 +27,11 @@ export function TopNav({
             onClick={() => onNavigate('surahs')}
             className="font-editorial text-lg font-semibold tracking-tight text-[#1C1E21] hover:text-[#0F5C4D] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            Le Noble Coran
+            {t("Le Noble Coran")}
           </button>
 
           {/* Zone 2: Clean typography navigation links */}
-          <nav aria-label="Navigation principale" className="flex items-center gap-8">
+          <nav aria-label={t("Navigation principale")} className="flex items-center gap-8">
             <button
               type="button"
               onClick={() => onNavigate('surahs')}
@@ -39,7 +41,7 @@ export function TopNav({
                   : 'text-[#5A5F66] hover:text-[#1C1E21]'
               }`}
             >
-              Liste des Sourates
+              {t("Liste des Sourates")}
               {activeScreen === 'surahs' && (
                 <span
                   aria-hidden="true"
@@ -57,7 +59,7 @@ export function TopNav({
                   : 'text-[#5A5F66] hover:text-[#1C1E21]'
               }`}
             >
-              Lecture de la Sourate
+              {t("Lecture de la Sourate")}
               {activeScreen === 'reader' && (
                 <span
                   aria-hidden="true"
@@ -75,7 +77,7 @@ export function TopNav({
                   : 'text-[#5A5F66] hover:text-[#1C1E21]'
               }`}
             >
-              Signets ({bookmarkCount})
+              {t("Signets (")}{bookmarkCount})
               {activeScreen === 'bookmarks' && (
                 <span
                   aria-hidden="true"
@@ -92,7 +94,7 @@ export function TopNav({
               onClick={onResumeReading}
               className="min-h-[40px] px-4 py-2 text-sm font-semibold text-white bg-[#0F5C4D] hover:bg-[#004337] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              Reprendre
+              {t("Reprendre")}
             </button>
           </div>
         </div>
@@ -100,7 +102,7 @@ export function TopNav({
 
       {/* Mobile Bottom Tab Bar (Thumb Zone) */}
       <nav
-        aria-label="Navigation mobile"
+        aria-label={t("Navigation mobile")}
         className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#E6E1D8]"
       >
         <div className="grid grid-cols-3 items-center h-14">
@@ -113,7 +115,7 @@ export function TopNav({
           >
             <List className="w-5 h-5" strokeWidth={activeScreen === 'surahs' ? 2.25 : 1.75} />
             <span className="text-[11px] font-semibold tracking-tight whitespace-nowrap">
-              Sourates
+              {t("Sourates")}
             </span>
           </button>
 
@@ -126,7 +128,7 @@ export function TopNav({
           >
             <BookOpen className="w-5 h-5" strokeWidth={activeScreen === 'reader' ? 2.25 : 1.75} />
             <span className="text-[11px] font-semibold tracking-tight whitespace-nowrap">
-              Lecture
+              {t("Lecture")}
             </span>
           </button>
 
@@ -143,7 +145,7 @@ export function TopNav({
               fill={activeScreen === 'bookmarks' ? 'currentColor' : 'none'}
             />
             <span className="text-[11px] font-semibold tracking-tight whitespace-nowrap">
-              Signets
+              {t("Signets")}
             </span>
           </button>
         </div>

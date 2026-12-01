@@ -12,6 +12,9 @@ export interface SurahSummary {
   juz: number;
 }
 
+export type TranslationEdition = "fr.hamidullah" | "en.pickthall";
+export type InterfaceLanguage = "fr" | "en" | "ar" | "ff";
+
 export interface Ayah {
   /** Verse number inside the surah (1-based) */
   n: number;
@@ -25,6 +28,7 @@ export interface Ayah {
   ar: string;
   /** French translation (Hamidullah) */
   fr: string;
+  translation?: string;
 }
 
 export interface SurahDetail {
@@ -58,6 +62,8 @@ export type ArabicSizeOption = 'compact' | 'comfortable' | 'large';
 
 export interface ReaderSettings {
   showFrench: boolean;
+  translationEdition: TranslationEdition;
+  language: InterfaceLanguage | null;
   arabicSize: ArabicSizeOption;
   reciterId: string;
 }

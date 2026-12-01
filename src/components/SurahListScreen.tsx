@@ -1,3 +1,4 @@
+import { useInterfaceLanguage, useLanguage } from '../i18n';
 import { ArrowRight, Bookmark, Search, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import {
@@ -28,6 +29,8 @@ export function SurahListScreen({
   bookmarks,
   onSelectSurah,
 }: SurahListScreenProps) {
+  const t = useLanguage();
+  const language = useInterfaceLanguage();
   const [searchQuery, setSearchQuery] = useState('');
   const [revelationFilter, setRevelationFilter] = useState<RevelationFilter>('all');
   const [selectedJuz, setSelectedJuz] = useState<number | 'all'>('all');
@@ -77,10 +80,10 @@ export function SurahListScreen({
       {/* Mobile Page Header (scrolls naturally with page) */}
       <div className="md:hidden mb-6">
         <p className="text-xs font-semibold text-[#0F5C4D] tracking-wide">
-          Saint Coran · Arabe &amp; Français
+          {t("Saint Coran · Arabe & Français")}
         </p>
         <h1 className="font-editorial text-[26px] leading-tight font-semibold text-[#1C1E21] mt-1">
-          Liste des Sourates
+          {t("Liste des Sourates")}
         </h1>
       </div>
 
@@ -88,17 +91,17 @@ export function SurahListScreen({
       <div className="hidden md:flex md:items-end md:justify-between mb-6">
         <div>
           <h1 className="font-editorial text-[28px] leading-9 font-semibold text-[#1C1E21]">
-            Liste des Sourates
+            {t("Liste des Sourates")}
           </h1>
           <p className="text-sm text-[#5A5F66] mt-1">
-            Texte arabe uthmanique et traduction française de Muhammad Hamidullah · 114 sourates
+            {t("Texte arabe uthmanique et traduction française de Muhammad Hamidullah · 114 sourates")}
           </p>
         </div>
       </div>
 
       {/* Top Editorial Bento Row: Continue Reading + Quick Surahs */}
       <section
-        aria-label="Reprise de lecture"
+        aria-label={t("Reprise de lecture")}
         className="grid grid-cols-1 lg:grid-cols-12 gap-4 mb-8 items-stretch"
       >
         {/* Primary Focal Anchor: Dernière lecture */}
@@ -106,13 +109,13 @@ export function SurahListScreen({
           <div>
             <div className="flex items-start justify-between gap-4">
               <div>
-                <p className="text-xs font-semibold text-[#0F5C4D]">Dernière lecture</p>
+                <p className="text-xs font-semibold text-[#0F5C4D]">{t("Dernière lecture")}</p>
                 <h2 className="font-editorial text-[22px] leading-8 font-semibold text-[#1C1E21] mt-1">
-                  {currentSurah.number}. {currentSurah.transliteration} — {currentSurah.frenchTitle}
+                  {currentSurah.number}. {currentSurah.transliteration}{language === "fr" && ` — ${currentSurah.frenchTitle}`}
                 </h2>
                 <p className="text-sm text-[#5A5F66] mt-1 tabular-nums">
-                  Verset {readingProgress.ayahNumber} sur {currentSurah.ayahCount} · Juz{' '}
-                  {currentSurah.juz} · {currentSurah.revelation}
+                  {t("Verset")} {readingProgress.ayahNumber} {t("sur")} {currentSurah.ayahCount} · {t("Juz")}{' '}
+                  {currentSurah.juz} · {t(currentSurah.revelation)}
                 </p>
               </div>
               <span
@@ -125,7 +128,7 @@ export function SurahListScreen({
 
             <div className="mt-5">
               <div className="flex items-center justify-between text-xs text-[#5A5F66] mb-1.5 tabular-nums">
-                <span>Progression dans la sourate</span>
+                <span>{t("Progression dans la sourate")}</span>
                 <span>{progressPercent}%</span>
               </div>
               <div className="h-1.5 w-full bg-[#F2EFE9] rounded-full overflow-hidden">
@@ -145,7 +148,7 @@ export function SurahListScreen({
               }
               className="min-h-[48px] px-5 py-2.5 bg-[#0F5C4D] hover:bg-[#004337] text-white text-sm font-semibold rounded-lg inline-flex items-center gap-2 transition-colors cursor-pointer"
             >
-              <span>Poursuivre la lecture</span>
+              <span>{t("Poursuivre la lecture")}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </div>
@@ -154,9 +157,9 @@ export function SurahListScreen({
         {/* Secondary Surface: Sourates fréquemment lues */}
         <div className="lg:col-span-5 bg-white border border-[#E6E1D8] rounded-2xl p-6 flex flex-col justify-between">
           <div>
-            <h2 className="text-sm font-semibold text-[#1C1E21]">Accès rapide</h2>
+            <h2 className="text-sm font-semibold text-[#1C1E21]">{t("Accès rapide")}</h2>
             <p className="text-xs text-[#5A5F66] mt-0.5">
-              Sourates fréquemment méditées
+              {t("Sourates fréquemment méditées")}
             </p>
           </div>
 
@@ -175,7 +178,7 @@ export function SurahListScreen({
                       {s.number}.
                     </span>
                     <span className="text-sm font-medium text-[#1C1E21] group-hover:text-[#0F5C4D] truncate">
-                      {s.transliteration} · {s.frenchTitle}
+                      {s.transliteration}{language === "fr" && ` · ${s.frenchTitle}`}
                     </span>
                   </div>
                   <span className="font-arabic-verse text-lg text-[#5A5F66] group-hover:text-[#0F5C4D] shrink-0">
@@ -189,7 +192,7 @@ export function SurahListScreen({
       </section>
 
       {/* Search & Filter Toolbar */}
-      <section aria-label="Recherche et filtres" className="mb-6 space-y-3">
+      <section aria-label={t("Recherche et filtres")} className="mb-6 space-y-3">
         <div className="flex flex-col sm:flex-row gap-3">
           {/* Search Input */}
           <div className="relative flex-1">
@@ -198,15 +201,15 @@ export function SurahListScreen({
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Rechercher une sourate (nom, numéro, traduction)..."
-              aria-label="Rechercher une sourate"
+              placeholder={t("Rechercher une sourate (nom, numéro, traduction)...")}
+              aria-label={t("Rechercher une sourate")}
               className="w-full min-h-[44px] pl-10 pr-10 py-2 bg-[#F2EFE9] text-sm text-[#1C1E21] placeholder:text-[#5A5F66] rounded-lg border border-transparent focus:bg-white focus:border-[#0F5C4D] focus:outline-none transition-colors"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                aria-label="Effacer la recherche"
+                aria-label={t("Effacer la recherche")}
                 className="min-h-[44px] min-w-[44px] flex items-center justify-center absolute right-0 top-1/2 -translate-y-1/2 text-[#5A5F66] hover:text-[#1C1E21] cursor-pointer"
               >
                 <X className="w-4 h-4" />
@@ -221,13 +224,13 @@ export function SurahListScreen({
               onChange={(e) =>
                 setSelectedJuz(e.target.value === 'all' ? 'all' : Number(e.target.value))
               }
-              aria-label="Filtrer par Juz"
+              aria-label={t("Filtrer par Juz")}
               className="w-full min-h-[44px] px-3.5 py-2 bg-[#F2EFE9] text-sm font-medium text-[#1C1E21] rounded-lg border border-transparent focus:bg-white focus:border-[#0F5C4D] focus:outline-none cursor-pointer"
             >
-              <option value="all">Tous les Juz (1–30)</option>
+              <option value="all">{t("Tous les Juz (1–30)")}</option>
               {Array.from({ length: 30 }, (_, i) => i + 1).map((juz) => (
                 <option key={juz} value={juz}>
-                  Juz {juz}
+                  {t("Juz")} {juz}
                 </option>
               ))}
             </select>
@@ -238,7 +241,7 @@ export function SurahListScreen({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div
             role="group"
-            aria-label="Filtrer par lieu de révélation"
+            aria-label={t("Filtrer par lieu de révélation")}
             className="inline-flex items-center gap-1 p-1 bg-[#F2EFE9] rounded-lg"
           >
             <button
@@ -250,35 +253,34 @@ export function SurahListScreen({
                   : 'text-[#5A5F66] hover:text-[#1C1E21]'
               }`}
             >
-              Toutes (114)
+              {t("Toutes (114)")}
             </button>
             <button
               type="button"
-              onClick={() => setRevelationFilter('Mecquoise')}
+              onClick={() => setRevelationFilter("Mecquoise")}
               className={`min-h-[36px] px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                revelationFilter === 'Mecquoise'
+                revelationFilter === "Mecquoise"
                   ? 'bg-[#0F5C4D] text-white'
                   : 'text-[#5A5F66] hover:text-[#1C1E21]'
               }`}
             >
-              Mecquoises
+              {t("Mecquoises")}
             </button>
             <button
               type="button"
-              onClick={() => setRevelationFilter('Médinoise')}
+              onClick={() => setRevelationFilter("Médinoise")}
               className={`min-h-[36px] px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                revelationFilter === 'Médinoise'
+                revelationFilter === "Médinoise"
                   ? 'bg-[#0F5C4D] text-white'
                   : 'text-[#5A5F66] hover:text-[#1C1E21]'
               }`}
             >
-              Médinoises
+              {t("Médinoises")}
             </button>
           </div>
 
           <p className="text-xs text-[#5A5F66] tabular-nums">
-            {filteredSurahs.length} sourate{filteredSurahs.length > 1 ? 's' : ''} affichée
-            {filteredSurahs.length > 1 ? 's' : ''}
+            {t("Sourates affichées : {n}", filteredSurahs.length)}
           </p>
         </div>
       </section>
@@ -287,10 +289,10 @@ export function SurahListScreen({
       {filteredSurahs.length === 0 ? (
         <div className="bg-white border border-[#E6E1D8] rounded-2xl p-10 text-center">
           <p className="font-editorial text-lg font-semibold text-[#1C1E21]">
-            Aucune sourate ne correspond à votre recherche
+            {t("Aucune sourate ne correspond à votre recherche")}
           </p>
           <p className="text-sm text-[#5A5F66] mt-1">
-            Essayez un autre nom français, une translittération ou un numéro entre 1 et 114.
+            {t("Essayez un autre nom français, une translittération ou un numéro entre 1 et 114.")}
           </p>
           {hasActiveFilters && (
             <button
@@ -298,13 +300,13 @@ export function SurahListScreen({
               onClick={resetFilters}
               className="mt-5 min-h-[44px] px-4 py-2 text-sm font-semibold text-[#0F5C4D] border border-[#E6E1D8] hover:border-[#0F5C4D] rounded-lg transition-colors cursor-pointer"
             >
-              Réinitialiser les filtres
+              {t("Réinitialiser les filtres")}
             </button>
           )}
         </div>
       ) : (
         <section
-          aria-label="Index des sourates"
+          aria-label={t("Index des sourates")}
           className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"
         >
           {filteredSurahs.map((surah) => {
@@ -341,11 +343,11 @@ export function SurahListScreen({
                         {surah.transliteration}
                       </span>
                     </div>
-                    <p className="text-xs text-[#5A5F66] truncate">{surah.frenchTitle}</p>
+                    {language === "fr" && <p className="text-xs text-[#5A5F66] truncate">{surah.frenchTitle}</p>}
                     <div className="flex items-center gap-1.5 text-[11px] text-[#5A5F66] mt-1 tabular-nums">
-                      <span>{surah.revelation}</span>
+                      <span>{t(surah.revelation)}</span>
                       <span aria-hidden="true">·</span>
-                      <span>{surah.ayahCount} v.</span>
+                      <span>{surah.ayahCount} {t("v.")}</span>
                       {bookmarkCount > 0 && (
                         <>
                           <span aria-hidden="true">·</span>
