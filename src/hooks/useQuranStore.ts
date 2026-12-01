@@ -1,14 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ARABIC_FONTS, LATIN_FONTS, RECITERS } from '../data/surahsIndex';
-import { fetchSurahDetail } from '../services/quranService';
+import { isAppLanguage } from '../data/i18n';
 import { AppLanguage, BookmarkItem, ReaderSettings, ReadingProgress } from '../types/quran';
 
 const STORAGE_KEYS = {
   bookmarks: 'quran_fr_bookmarks_v1',
-  seeded: 'quran_fr_bookmarks_seeded_v1',
   progress: 'quran_fr_progress_v1',
   settings: 'quran_fr_settings_v1',
-  langOnboarded: 'quran_fr_lang_onboarded_v1',
 };
 
 const DEFAULT_PROGRESS: ReadingProgress = {
@@ -18,15 +16,14 @@ const DEFAULT_PROGRESS: ReadingProgress = {
 };
 
 const DEFAULT_SETTINGS: ReaderSettings = {
-  showFrench: true,
-  translationEdition: "fr.hamidullah",
+  showTranslation: true,
+  translationEdition: "en.pickthall",
   language: null,
   arabicSize: 'comfortable',
   reciterId: 'ar.alafasy',
   theme: 'light',
   arabicFont: 'amiri',
   latinFont: 'literata',
-  language: 'fr',
 };
 
 function safeReadJson<T>(key: string, fallback: T): T {
@@ -40,13 +37,6 @@ function safeReadJson<T>(key: string, fallback: T): T {
 }
 
 export function useQuranStore() {
-  const [hasSelectedLanguage, setHasSelectedLanguage] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem(STORAGE_KEYS.langOnboarded) === '1';
-    } catch {
-      return false;
-    }
-  });
   const [bookmarks, setBookmarks] = useState<BookmarkItem[]>(() =>
     safeReadJson<BookmarkItem[]>(STORAGE_KEYS.bookmarks, [])
   );
@@ -54,23 +44,20 @@ export function useQuranStore() {
     safeReadJson<ReadingProgress>(STORAGE_KEYS.progress, DEFAULT_PROGRESS)
   );
   const [settings, setSettings] = useState<ReaderSettings>(() => {
-    const stored = { ...DEFAULT_SETTINGS, ...safeReadJson<ReaderSettings>(STORAGE_KEYS.settings, DEFAULT_SETTINGS) };
+    const stored = safeReadJson<Partial<ReaderSettings> & { showFrench?: boolean }>(STORAGE_KEYS.settings, {}) ?? {};
     const validReciter = RECITERS.some((r) => r.id === stored.reciterId);
     const validTheme = stored.theme === 'dark' || stored.theme === 'light' ? stored.theme : 'light';
     const validArabicFont = ARABIC_FONTS.some((f) => f.id === stored.arabicFont);
     const validLatinFont = LATIN_FONTS.some((f) => f.id === stored.latinFont);
-    const validLanguage =
-      stored.language === 'fr' || stored.language === 'ff' || stored.language === 'ar'
-        ? stored.language
-        : DEFAULT_SETTINGS.language;
     return {
-      ...DEFAULT_SETTINGS,
-      ...stored,
-      reciterId: validReciter ? stored.reciterId : DEFAULT_SETTINGS.reciterId,
+      showTranslation: stored.showTranslation ?? stored.showFrench ?? DEFAULT_SETTINGS.showTranslation,
+      translationEdition: DEFAULT_SETTINGS.translationEdition,
+      arabicSize: stored.arabicSize ?? DEFAULT_SETTINGS.arabicSize,
+      reciterId: validReciter ? stored.reciterId! : DEFAULT_SETTINGS.reciterId,
       theme: validTheme,
-      arabicFont: validArabicFont ? stored.arabicFont : DEFAULT_SETTINGS.arabicFont,
-      latinFont: validLatinFont ? stored.latinFont : DEFAULT_SETTINGS.latinFont,
-      language: validLanguage,
+      arabicFont: validArabicFont ? stored.arabicFont! : DEFAULT_SETTINGS.arabicFont,
+      latinFont: validLatinFont ? stored.latinFont! : DEFAULT_SETTINGS.latinFont,
+      language: isAppLanguage(stored.language) ? stored.language : null,
     };
   });
 
@@ -112,80 +99,6 @@ export function useQuranStore() {
     }
   }, [settings]);
 
-  // Seed initial starter bookmarks dynamically from static JSON on first visit
-  useEffect(() => {
-    const alreadySeeded = localStorage.getItem(STORAGE_KEYS.seeded);
-    const existing = safeReadJson<BookmarkItem[]>(STORAGE_KEYS.bookmarks, []);
-    if (alreadySeeded || existing.length > 0) {
-      return;
-    }
-
-    let cancelled = false;
-    async function seedStarterBookmarks() {
-      try {
-        const [s1, s2, s94] = await Promise.all([
-          fetchSurahDetail(1),
-          fetchSurahDetail(2),
-          fetchSurahDetail(94),
-        ]);
-        if (cancelled) return;
-
-        const now = new Date().toISOString();
-        const starterRefs: Array<{
-          surah: typeof s1;
-          ayahNum: number;
-          note: string;
-        }> = [
-          {
-            surah: s1,
-            ayahNum: 5,
-            note: 'Verset central de la sourate Al-Fatiha : adoration et demande d’aide.',
-          },
-          {
-            surah: s2,
-            ayahNum: 255,
-            note: 'Ayat al-Kursi — le verset du Trône, à méditer matin et soir.',
-          },
-          {
-            surah: s94,
-            ayahNum: 6,
-            note: 'Rappel apaisant : chaque difficulté est accompagnée d’une facilité.',
-          },
-        ];
-
-        const seededItems: BookmarkItem[] = [];
-        for (const ref of starterRefs) {
-          const ayah = ref.surah.ayahs.find((a) => a.n === ref.ayahNum);
-          if (ayah) {
-            seededItems.push({
-              id: `${ref.surah.number}:${ayah.n}`,
-              surahNumber: ref.surah.number,
-              ayahNumber: ayah.n,
-              globalAyahNumber: ayah.g,
-              juz: ayah.j,
-              ar: ayah.ar,
-              fr: ayah.fr,
-              note: ref.note,
-              createdAt: now,
-            });
-          }
-        }
-
-        localStorage.setItem(STORAGE_KEYS.seeded, '1');
-        if (seededItems.length > 0) {
-          setBookmarks(seededItems);
-        }
-      } catch {
-        // Ignore if seeding fails
-      }
-    }
-
-    seedStarterBookmarks();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
   const isBookmarked = useCallback(
     (surahNumber: number, ayahNumber: number) => {
       const id = `${surahNumber}:${ayahNumber}`;
@@ -205,7 +118,6 @@ export function useQuranStore() {
   const toggleBookmark = useCallback(
     (item: Omit<BookmarkItem, 'id' | 'createdAt'>) => {
       const id = `${item.surahNumber}:${item.ayahNumber}`;
-      localStorage.setItem(STORAGE_KEYS.seeded, '1');
       setBookmarks((prev) => {
         const exists = prev.some((b) => b.id === id);
         if (exists) {
@@ -228,7 +140,6 @@ export function useQuranStore() {
     (item: Omit<BookmarkItem, 'id' | 'createdAt'>, noteText: string) => {
       const id = `${item.surahNumber}:${item.ayahNumber}`;
       const cleaned = noteText.trim();
-      localStorage.setItem(STORAGE_KEYS.seeded, '1');
       setBookmarks((prev) => {
         const existingIndex = prev.findIndex((b) => b.id === id);
         if (existingIndex >= 0) {
@@ -254,7 +165,6 @@ export function useQuranStore() {
   );
 
   const removeBookmark = useCallback((id: string) => {
-    localStorage.setItem(STORAGE_KEYS.seeded, '1');
     setBookmarks((prev) => prev.filter((b) => b.id !== id));
   }, []);
 
@@ -271,21 +181,14 @@ export function useQuranStore() {
   }, []);
 
   const completeLanguageOnboarding = useCallback((language: AppLanguage) => {
-    try {
-      localStorage.setItem(STORAGE_KEYS.langOnboarded, '1');
-    } catch {
-      // Ignore storage errors
-    }
     setSettings((prev) => ({
       ...prev,
       language,
       latinFont: language === 'ff' && prev.latinFont === 'literata' ? 'andika' : prev.latinFont,
     }));
-    setHasSelectedLanguage(true);
   }, []);
 
   return {
-    hasSelectedLanguage,
     bookmarks,
     readingProgress,
     settings,

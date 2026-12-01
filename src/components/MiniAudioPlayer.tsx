@@ -1,4 +1,3 @@
-import { useLanguage } from '../i18n';
 import { Pause, Play, SkipBack, SkipForward, Volume2, X } from 'lucide-react';
 import { Translations } from '../data/i18n';
 import { RECITERS, getSurahSummary } from '../data/surahsIndex';
@@ -34,7 +33,6 @@ export function MiniAudioPlayer({
   onClose,
   onOpenSurah,
 }: MiniAudioPlayerProps) {
-  const t = useLanguage();
   const surah = getSurahSummary(track.surahNumber);
   const reciter = RECITERS.find((r) => r.id === reciterId) ?? RECITERS[0];
 
@@ -43,7 +41,7 @@ export function MiniAudioPlayer({
       data-mini-player
       data-track={`${track.surahNumber}:${track.ayahNumber}`}
       role="region"
-      aria-label="Lecteur audio du Coran"
+      aria-label={t.audioPlayer}
       className="fixed bottom-16 md:bottom-6 left-4 right-4 md:left-auto md:right-6 md:w-[400px] z-30 bg-white/95 dark:bg-[#1A201D]/95 backdrop-blur-md border border-[#E6E1D8] dark:border-[#2C3530] rounded-2xl shadow-[0_4px_20px_rgba(28,30,33,0.08)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.45)] overflow-hidden"
     >
       {/* Progress Bar */}
@@ -66,8 +64,9 @@ export function MiniAudioPlayer({
               {surah.transliteration} · {t.verseOf(track.ayahNumber, track.totalAyahs)}
             </span>
           </div>
-          <p className="text-xs text-[#5A5F66] dark:text-[#A4ADA8] truncate mt-0.5 tabular-nums">
-            {track.errorMessage ? track.errorMessage : reciter.name}
+          <p role={track.errorMessage ? "alert" : undefined}
+            className={`text-xs text-[#5A5F66] dark:text-[#A4ADA8] mt-0.5 tabular-nums ${track.errorMessage ? "whitespace-normal" : "truncate"}`}>
+            {track.errorMessage ? t.audioUnavailable : reciter.name}
           </p>
         </button>
 
@@ -76,7 +75,7 @@ export function MiniAudioPlayer({
             type="button"
             onClick={onPrevAyah}
             disabled={track.ayahNumber <= 1}
-            aria-label="Verset précédent"
+            aria-label={t.previousVerse}
             className="min-h-[44px] min-w-[40px] flex items-center justify-center text-[#5A5F66] dark:text-[#A4ADA8] hover:text-[#1C1E21] dark:hover:text-[#ECE9E2] disabled:opacity-35 transition-colors cursor-pointer"
           >
             <SkipBack className="w-4 h-4 rtl:rotate-180" />
@@ -85,7 +84,7 @@ export function MiniAudioPlayer({
           <button
             type="button"
             onClick={onTogglePlay}
-            aria-label={track.isPlaying ? t.pauseAudio : t.listenSurah}
+            aria-label={track.isPlaying ? t.pauseAudio : t.playRecitation}
             className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full bg-[#0F5C4D] hover:bg-[#004337] dark:hover:bg-[#14725F] text-white transition-colors cursor-pointer"
           >
             {track.isPlaying ? (
@@ -99,7 +98,7 @@ export function MiniAudioPlayer({
             type="button"
             onClick={onNextAyah}
             disabled={track.ayahNumber >= track.totalAyahs}
-            aria-label="Verset suivant"
+            aria-label={t.nextVerse}
             className="min-h-[44px] min-w-[40px] flex items-center justify-center text-[#5A5F66] dark:text-[#A4ADA8] hover:text-[#1C1E21] dark:hover:text-[#ECE9E2] disabled:opacity-35 transition-colors cursor-pointer"
           >
             <SkipForward className="w-4 h-4 rtl:rotate-180" />
@@ -108,7 +107,7 @@ export function MiniAudioPlayer({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Fermer le lecteur audio"
+            aria-label={t.closePlayer}
             className="min-h-[44px] min-w-[36px] flex items-center justify-center text-[#5A5F66] dark:text-[#A4ADA8] hover:text-[#1C1E21] dark:hover:text-[#ECE9E2] transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />

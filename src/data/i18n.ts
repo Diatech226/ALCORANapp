@@ -1,5 +1,3 @@
-import { AppLanguage } from '../types/quran';
-
 export interface Translations {
   appName: string;
   navSurahs: string;
@@ -48,8 +46,6 @@ export interface Translations {
   appLanguageLabel: string;
   nightModeTitle: string;
   nightModeSubtitle: string;
-  frenchTranslationTitle: string;
-  frenchTranslationSubtitle: string;
   arabicSizeTitle: string;
   sizeCompact: string;
   sizeComfortable: string;
@@ -75,89 +71,32 @@ export interface Translations {
   readAction: string;
   savedOn: (date: string) => string;
   revelationLabel: (rev: 'Mecquoise' | 'Médinoise') => string;
+  chooseLanguage: string;
+  startReading: string;
+  navigation: string;
+  mobileNavigation: string;
+  searchFilters: string;
+  revelationFilter: string;
+  clearSearch: string;
+  juz: string;
+  page: string;
+  surahNavigation: string;
+  verseTranslation: string;
+  editionUnavailable: string;
+  surahUnavailable: string;
+  audioUnavailable: string;
+  audioPlayer: string;
+  previousVerse: string;
+  nextVerse: string;
+  playRecitation: string;
+  closePlayer: string;
+  copyVerse: string;
+  deleteBookmark: string;
+  addBookmark: string;
+  removeBookmark: string;
+  listenVerse: (n: number) => string;
+  pauseVerse: (n: number) => string;
 }
-
-const FR_TRANSLATIONS: Translations = {
-  appName: 'Le Noble Coran',
-  navSurahs: 'Liste des Sourates',
-  navSurahsShort: 'Sourates',
-  navReader: 'Lecture de la Sourate',
-  navReaderShort: 'Lecture',
-  navBookmarks: 'Signets',
-  navResume: 'Reprendre',
-  subtitleIndex:
-    'Texte arabe uthmanique et traduction française de Muhammad Hamidullah · 114 sourates',
-  titleSurahs: 'Liste des Sourates',
-  lastReading: 'Dernière lecture',
-  verseOf: (ayah, total) => `Verset ${ayah} sur ${total}`,
-  surahProgress: 'Progression dans la sourate',
-  continueReading: 'Poursuivre la lecture',
-  quickAccess: 'Accès rapide',
-  quickAccessSubtitle: 'Sourates fréquemment méditées',
-  searchPlaceholder: 'Rechercher une sourate (nom, numéro, traduction)...',
-  allJuz: 'Tous les Juz (1–30)',
-  filterAll: 'Toutes (114)',
-  filterMeccan: 'Mecquoises',
-  filterMedinan: 'Médinoises',
-  surahsDisplayed: (count) =>
-    `${count} sourate${count > 1 ? 's' : ''} affichée${count > 1 ? 's' : ''}`,
-  noSurahFound: 'Aucune sourate ne correspond à votre recherche',
-  noSurahHint:
-    'Essayez un autre nom français, une translittération ou un numéro entre 1 et 114.',
-  resetFilters: 'Réinitialiser les filtres',
-  modeNight: 'Mode nuit',
-  modeDay: 'Mode jour',
-  backToSurahs: 'Retour à la liste des sourates',
-  surahCountLabel: (num) => `Sourate ${num} sur 114`,
-  listenSurah: 'Écouter la sourate',
-  pauseAudio: 'Mettre en pause',
-  jumpToVerse: 'Aller au verset...',
-  verseLabel: (num) => `Verset ${num}`,
-  versesCountLabel: (count) => `${count} versets`,
-  surahPrefix: (num) => `Sourate ${num}`,
-  currentPosition: 'Position actuelle',
-  personalNote: 'Note personnelle',
-  edit: 'Modifier',
-  saveNote: 'Enregistrer la note',
-  save: 'Enregistrer',
-  cancel: 'Annuler',
-  notePlaceholder: 'Écrivez votre réflexion ou un rappel personnel...',
-  noteTitleForVerse: (s, a) => `Note personnelle sur le verset ${s}:${a}`,
-  changeSurah: 'Changer de sourate',
-  readingSettings: 'Paramètres de lecture',
-  appLanguageLabel: "Langue de l'application",
-  nightModeTitle: 'Mode nuit (thème sombre)',
-  nightModeSubtitle: 'Confort visuel en lecture nocturne',
-  frenchTranslationTitle: 'Traduction française',
-  frenchTranslationSubtitle: 'Muhammad Hamidullah',
-  arabicSizeTitle: 'Taille de l’écriture arabe',
-  sizeCompact: 'Compact',
-  sizeComfortable: 'Confort',
-  sizeLarge: 'Grand',
-  arabicFontTitle: 'Police du texte arabe',
-  latinFontTitle: 'Police français & fulfulde',
-  fontPreviewTitle: 'Aperçu des polices',
-  reciterTitle: 'Récitateur audio',
-  savedPositionLabel: 'Position enregistrée',
-  retry: 'Réessayer',
-  bookmarksTitle: 'Signets et notes',
-  bookmarksSubtitle: (total, withNotes) =>
-    `${total} verset${total > 1 ? 's' : ''} enregistré${total > 1 ? 's' : ''} · ${withNotes} avec note personnelle`,
-  savedReadingPosition: 'Position de lecture sauvegardée',
-  resumeAtVerse: 'Reprendre à ce verset',
-  searchBookmarksPlaceholder: 'Rechercher dans vos signets et notes...',
-  allBookmarks: (count) => `Tous (${count})`,
-  withNotesFilter: (count) => `Avec notes (${count})`,
-  noBookmarksTitle: 'Aucun signet enregistré',
-  noBookmarksHint:
-    'Lors de votre lecture, touchez l’icône signet à côté d’un verset pour le retrouver ici et y associer une note personnelle.',
-  browseSurahs: 'Parcourir les sourates',
-  noFilteredBookmarks: 'Aucun signet ne correspond à ce filtre',
-  showAll: 'Tout afficher',
-  readAction: 'Lire',
-  savedOn: (date) => `Enregistré le ${date}`,
-  revelationLabel: (rev) => rev,
-};
 
 const FF_TRANSLATIONS: Translations = {
   appName: 'Alquraana Tedduɗo',
@@ -168,7 +107,7 @@ const FF_TRANSLATIONS: Translations = {
   navBookmarks: 'Maandorɗe',
   navResume: 'Jokkit',
   subtitleIndex:
-    'Binndol Aarabeere Usmaaniya e firo Farayse (Muhammad Hamidullah) · Suraaji 114',
+    'Binndol Aarabeere Usmaaniya · Suraaji 114',
   titleSurahs: 'Doggol Suraaji',
   lastReading: 'Janngugol cakkitiingol',
   verseOf: (ayah, total) => `Aaya ${ayah} e nder ${total}`,
@@ -209,14 +148,12 @@ const FF_TRANSLATIONS: Translations = {
   appLanguageLabel: 'Ɗemngal kuutoragol',
   nightModeTitle: 'Mbaydi jamma (niɓɓere)',
   nightModeSubtitle: 'Deenki gite e janngugol jamma',
-  frenchTranslationTitle: 'Firo Farayse',
-  frenchTranslationSubtitle: 'Muhammad Hamidullah',
   arabicSizeTitle: 'Mawnugol binndol Aarabeere',
   sizeCompact: 'Tokoso',
   sizeComfortable: 'Hakkundeejo',
   sizeLarge: 'Mawɗo',
   arabicFontTitle: 'Mbaydi binndol Aarabeere',
-  latinFontTitle: 'Mbaydi binndol Farayse & Fulfulde',
+  latinFontTitle: 'Mbaydi binndol Latin',
   fontPreviewTitle: 'Yiytere mbaydiiji binndol',
   reciterTitle: 'Janoowo daande (Audio)',
   savedPositionLabel: 'Nokku danndaaɗo',
@@ -238,6 +175,31 @@ const FF_TRANSLATIONS: Translations = {
   readAction: 'Janngude',
   savedOn: (date) => `Danndaa ñalnde ${date}`,
   revelationLabel: (rev) => (rev === 'Mecquoise' ? 'Makka' : 'Madiina'),
+  chooseLanguage: "Suɓo ɗemngal maa",
+  startReading: "Fuɗɗo janngugol",
+  navigation: "Yahdu mawndu",
+  mobileNavigation: "Yahdu e telefon",
+  searchFilters: "Njiilaw e cuɓe",
+  revelationFilter: "Seerndu e nokku jipporgal",
+  clearSearch: "Momtu njiilaw",
+  juz: "Juzu",
+  page: "Hello",
+  surahNavigation: "Yahdu hakkunde suuraaji",
+  verseTranslation: "Firo aayeeje",
+  editionUnavailable: "Firo ndee aaya heɓotaako.",
+  surahUnavailable: "Horiima loowde suura.",
+  audioUnavailable: "Hejtagol ngol waawa fuɗɗaade.",
+  audioPlayer: "Kuutorgal heɗagol Alkur’aana",
+  previousVerse: "Aaya ɓennunde",
+  nextVerse: "Aaya aroore",
+  playRecitation: "Fuɗɗo hejtagol",
+  closePlayer: "Uddu kuutorgal heɗagol",
+  copyVerse: "Natto aaya",
+  deleteBookmark: "Momtu maandere",
+  addBookmark: "Ɓeydu maandere",
+  removeBookmark: "Ittu maandere",
+  listenVerse: n => `Heɗo aaya ${n}`,
+  pauseVerse: n => `Sabbo aaya ${n} seeɗa`,
 };
 
 const AR_TRANSLATIONS: Translations = {
@@ -248,7 +210,7 @@ const AR_TRANSLATIONS: Translations = {
   navReaderShort: 'القراءة',
   navBookmarks: 'العلامات',
   navResume: 'متابعة',
-  subtitleIndex: 'المصحف الشريف بالرسم العثماني مع الترجمة الفرنسية · ١١٤ سورة',
+  subtitleIndex: 'المصحف الشريف بالرسم العثماني · ١١٤ سورة',
   titleSurahs: 'فهرس السور',
   lastReading: 'آخر قراءة',
   verseOf: (ayah, total) => `الآية ${ayah} من ${total}`,
@@ -288,14 +250,12 @@ const AR_TRANSLATIONS: Translations = {
   appLanguageLabel: 'لغة التطبيق',
   nightModeTitle: 'الوضع الليلي (السمة الداكنة)',
   nightModeSubtitle: 'لراحة العين أثناء القراءة الليلية',
-  frenchTranslationTitle: 'الترجمة الفرنسية',
-  frenchTranslationSubtitle: 'محمد حميد الله',
   arabicSizeTitle: 'حجم الخط العربي',
   sizeCompact: 'صغير',
   sizeComfortable: 'متوسط',
   sizeLarge: 'كبير',
   arabicFontTitle: 'خط النص العربي',
-  latinFontTitle: 'خط النص الفرنسي والفولاني',
+  latinFontTitle: 'خط النص اللاتيني',
   fontPreviewTitle: 'معاينة الخطوط',
   reciterTitle: 'القارئ',
   savedPositionLabel: 'الموضع المحفوظ',
@@ -315,10 +275,149 @@ const AR_TRANSLATIONS: Translations = {
   readAction: 'قراءة',
   savedOn: (date) => `حُفظت في ${date}`,
   revelationLabel: (rev) => (rev === 'Mecquoise' ? 'مكية' : 'مدنية'),
+  chooseLanguage: "اختر لغتك",
+  startReading: "ابدأ القراءة",
+  navigation: "التنقل الرئيسي",
+  mobileNavigation: "التنقل على الهاتف",
+  searchFilters: "البحث والتصفية",
+  revelationFilter: "التصفية حسب مكان النزول",
+  clearSearch: "مسح البحث",
+  juz: "الجزء",
+  page: "الصفحة",
+  surahNavigation: "التنقل بين السور",
+  verseTranslation: "ترجمة الآيات",
+  editionUnavailable: "ترجمة هذه الآية غير متاحة.",
+  surahUnavailable: "تعذر تحميل السورة.",
+  audioUnavailable: "تعذر تشغيل التلاوة.",
+  audioPlayer: "مشغل تلاوة القرآن",
+  previousVerse: "الآية السابقة",
+  nextVerse: "الآية التالية",
+  playRecitation: "تشغيل التلاوة",
+  closePlayer: "إغلاق مشغل التلاوة",
+  copyVerse: "نسخ الآية",
+  deleteBookmark: "احذف الإشارة",
+  addBookmark: "أضف إشارة",
+  removeBookmark: "أزل الإشارة",
+  listenVerse: n => `استمع إلى الآية ${n}`,
+  pauseVerse: n => `أوقف الآية ${n} مؤقتًا`,
 };
 
+const EN_TRANSLATIONS: Translations = {
+  appName: "The Noble Quran",
+  navSurahs: "Surah index",
+  navSurahsShort: "Surahs",
+  navReader: "Surah reader",
+  navReaderShort: "Reading",
+  navBookmarks: "Bookmarks",
+  navResume: "Resume",
+  subtitleIndex: "Uthmani Arabic text · 114 surahs",
+  titleSurahs: "Surah index",
+  lastReading: "Last read",
+  surahProgress: "Progress in this surah",
+  continueReading: "Continue reading",
+  quickAccess: "Quick access",
+  quickAccessSubtitle: "Frequently read surahs",
+  searchPlaceholder: "Search by name or number…",
+  allJuz: "All juz (1–30)",
+  filterAll: "All (114)",
+  filterMeccan: "Meccan",
+  filterMedinan: "Medinan",
+  noSurahFound: "No surahs match your search",
+  noSurahHint: "Try another name or a number from 1 to 114.",
+  resetFilters: "Reset filters",
+  modeNight: "Dark mode",
+  modeDay: "Light mode",
+  backToSurahs: "Back to the surah index",
+  listenSurah: "Listen to the surah",
+  pauseAudio: "Pause",
+  jumpToVerse: "Go to verse…",
+  currentPosition: "Reading position",
+  personalNote: "Personal note",
+  edit: "Edit",
+  saveNote: "Save note",
+  save: "Save",
+  cancel: "Cancel",
+  notePlaceholder: "Write a reflection or personal reminder…",
+  changeSurah: "Change surah",
+  readingSettings: "Reading settings",
+  appLanguageLabel: "Interface language",
+  nightModeTitle: "Dark mode",
+  nightModeSubtitle: "Adjust the display for reading at night",
+  arabicSizeTitle: "Arabic text size",
+  sizeCompact: "Small",
+  sizeComfortable: "Medium",
+  sizeLarge: "Large",
+  arabicFontTitle: "Arabic font",
+  latinFontTitle: "Latin font",
+  fontPreviewTitle: "Font preview",
+  reciterTitle: "Reciter",
+  savedPositionLabel: "Saved position",
+  retry: "Try again",
+  bookmarksTitle: "Bookmarks and notes",
+  savedReadingPosition: "Saved reading position",
+  resumeAtVerse: "Resume at this verse",
+  searchBookmarksPlaceholder: "Search bookmarks and notes…",
+  noBookmarksTitle: "No saved bookmarks",
+  noBookmarksHint: "Bookmark a verse while reading to find it here and add a note.",
+  browseSurahs: "Browse surahs",
+  noFilteredBookmarks: "No bookmarks match this filter",
+  showAll: "Show all",
+  readAction: "Read",
+  verseOf: (ayah, total) => `Verse ${ayah} of ${total}`,
+  surahsDisplayed: count => `Surahs shown: ${count}`,
+  surahCountLabel: num => `Surah ${num} of 114`,
+  verseLabel: num => `Verse ${num}`,
+  versesCountLabel: count => `Verses: ${count}`,
+  surahPrefix: num => `Surah ${num}`,
+  noteTitleForVerse: (s, a) => `Note on verse ${s}:${a}`,
+  bookmarksSubtitle: (total, withNotes) => `Saved: ${total} · With notes: ${withNotes}`,
+  allBookmarks: count => `All (${count})`,
+  withNotesFilter: count => `With notes (${count})`,
+  savedOn: date => `Saved on ${date}`,
+  revelationLabel: rev => rev === 'Mecquoise' ? 'Meccan' : 'Medinan' ,
+  chooseLanguage: "Choose your language",
+  startReading: "Start reading",
+  navigation: "Main navigation",
+  mobileNavigation: "Mobile navigation",
+  searchFilters: "Search and filters",
+  revelationFilter: "Filter by place of revelation",
+  clearSearch: "Clear search",
+  juz: "Juz",
+  page: "Page",
+  surahNavigation: "Surah navigation",
+  verseTranslation: "Verse translation",
+  editionUnavailable: "Translation unavailable for this verse.",
+  surahUnavailable: "Unable to load the surah.",
+  audioUnavailable: "Unable to play the recitation.",
+  audioPlayer: "Quran audio player",
+  previousVerse: "Previous verse",
+  nextVerse: "Next verse",
+  playRecitation: "Play recitation",
+  closePlayer: "Close audio player",
+  copyVerse: "Copy verse",
+  deleteBookmark: "Delete bookmark",
+  addBookmark: "Add bookmark",
+  removeBookmark: "Remove bookmark",
+  listenVerse: n => `Listen to verse ${n}`,
+  pauseVerse: n => `Pause verse ${n}`,
+};
+
+export const LANGUAGES = [
+  { id: 'en', nativeName: 'English', direction: 'ltr', translations: EN_TRANSLATIONS },
+  { id: 'ar', nativeName: 'العربية', direction: 'rtl', translations: AR_TRANSLATIONS },
+  { id: 'ff', nativeName: 'Fulfulde', direction: 'ltr', translations: FF_TRANSLATIONS },
+] as const;
+
+export type AppLanguage = (typeof LANGUAGES)[number]['id'];
+
+export function isAppLanguage(value: unknown): value is AppLanguage {
+  return LANGUAGES.some(language => language.id === value);
+}
+
+export function getLanguage(language: AppLanguage) {
+  return LANGUAGES.find(option => option.id === language)!;
+}
+
 export function getTranslations(language: AppLanguage): Translations {
-  if (language === 'ff') return FF_TRANSLATIONS;
-  if (language === 'ar') return AR_TRANSLATIONS;
-  return FR_TRANSLATIONS;
+  return getLanguage(language).translations;
 }

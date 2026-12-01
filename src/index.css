@@ -80,7 +80,7 @@
   unicode-bidi: isolate;
 }
 
-.font-french-prose {
+.font-latin-prose {
   font-family: var(--reader-latin-font, "Literata", Georgia, serif);
 }
 

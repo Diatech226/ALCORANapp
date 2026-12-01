@@ -1,4 +1,3 @@
-import { useLanguage } from '../i18n';
 import { BookOpen, Bookmark, List } from 'lucide-react';
 import { Translations } from '../data/i18n';
 import { ScreenId } from '../types/quran';
@@ -18,7 +17,6 @@ export function TopNav({
   bookmarkCount,
   t,
 }: TopNavProps) {
-  const t = useLanguage();
   return (
     <>
       {/* Desktop 3-Zone Top Bar */}
@@ -34,7 +32,7 @@ export function TopNav({
           </button>
 
           {/* Zone 2: Clean typography navigation links */}
-          <nav aria-label={t("Navigation principale")} className="flex items-center gap-8">
+          <nav aria-label={t.navigation} className="flex items-center gap-8">
             <button
               type="button"
               onClick={() => onNavigate('surahs')}
@@ -105,7 +103,7 @@ export function TopNav({
 
       {/* Mobile Bottom Tab Bar (Thumb Zone) */}
       <nav
-        aria-label="Navigation mobile"
+        aria-label={t.mobileNavigation}
         className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-[#1A201D]/95 backdrop-blur-md border-t border-[#E6E1D8] dark:border-[#2C3530]"
       >
         <div className="grid grid-cols-3 items-center h-14">

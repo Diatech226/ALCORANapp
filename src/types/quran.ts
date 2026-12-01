@@ -1,3 +1,6 @@
+import type { AppLanguage } from "../data/i18n";
+export type { AppLanguage } from "../data/i18n";
+
 export type ScreenId = 'surahs' | 'reader' | 'bookmarks';
 
 export type RevelationType = 'Mecquoise' | 'Médinoise';
@@ -6,14 +9,12 @@ export interface SurahSummary {
   number: number;
   arabicName: string;
   transliteration: string;
-  frenchTitle: string;
   revelation: RevelationType;
   ayahCount: number;
   juz: number;
 }
 
-export type TranslationEdition = "fr.hamidullah" | "en.pickthall";
-export type InterfaceLanguage = "fr" | "en" | "ar" | "ff";
+export type TranslationEdition = "en.pickthall";
 
 export interface Ayah {
   /** Verse number inside the surah (1-based) */
@@ -26,8 +27,6 @@ export interface Ayah {
   p: number;
   /** Arabic Uthmani text */
   ar: string;
-  /** French translation (Hamidullah) */
-  fr: string;
   translation?: string;
 }
 
@@ -47,7 +46,6 @@ export interface BookmarkItem {
   globalAyahNumber: number;
   juz: number;
   ar: string;
-  fr: string;
   note?: string;
   createdAt: string; // ISO date string
 }
@@ -62,25 +60,22 @@ export type ArabicSizeOption = 'compact' | 'comfortable' | 'large';
 export type ThemeMode = 'light' | 'dark';
 export type ArabicFontId = 'amiri' | 'scheherazade' | 'noto-naskh' | 'lateef';
 export type LatinFontId = 'literata' | 'noto-serif' | 'noto-sans' | 'andika';
-export type AppLanguage = 'fr' | 'ff' | 'ar';
 
 export interface FontOption<T extends string = string> {
   id: T;
   label: string;
-  description: string;
   cssFamily: string;
 }
 
 export interface ReaderSettings {
-  showFrench: boolean;
+  showTranslation: boolean;
   translationEdition: TranslationEdition;
-  language: InterfaceLanguage | null;
+  language: AppLanguage | null;
   arabicSize: ArabicSizeOption;
   reciterId: string;
   theme: ThemeMode;
   arabicFont: ArabicFontId;
   latinFont: LatinFontId;
-  language: AppLanguage;
 }
 
 export interface Reciter {

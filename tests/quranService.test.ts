@@ -40,12 +40,11 @@ test('editions are joined by identity, with per-verse fallback and correct basma
         page: a.p,
         text: identifier === 'quran-uthmani'
           ? (number === 2 && a.n === 1 ? `${prefix} ${a.ar}` : a.ar)
-          : identifier === 'fr.hamidullah' ? a.fr : `fixture ${a.n}`,
+          : `fixture ${a.n}`,
       })).reverse(),
     });
 
     const arabic = edition('quran-uthmani');
-    const french = edition('fr.hamidullah');
     const english = edition('en.pickthall');
     if (number === 2) {
       const duplicated = english.ayahs.find(a => a.numberInSurah === 2)!;
@@ -53,7 +52,7 @@ test('editions are joined by identity, with per-verse fallback and correct basma
       english.ayahs = english.ayahs.filter(a => a.numberInSurah !== 3);
       english.ayahs.find(a => a.numberInSurah === 4)!.number = -1;
     }
-    const data = number === 9 ? [french, arabic] : [english, french, arabic];
+    const data = number === 9 ? [arabic] : [english, arabic];
     return Response.json({ code: 200, data });
   });
 
@@ -66,6 +65,5 @@ test('editions are joined by identity, with per-verse fallback and correct basma
   assert.deepEqual(second.ayahs.slice(0, 5).map(a => a.translation),
     ['fixture 1', undefined, undefined, undefined, 'fixture 5']);
   assert.equal(ninth.ayahs[0].translation, undefined);
-  const french = await fetchSurahDetail(2);
-  assert.equal(french.ayahs[1].translation, surahs.get(2)!.ayahs[1].fr);
+  assert.equal((await fetchSurahDetail(2)).ayahs[1].translation, undefined);
 });

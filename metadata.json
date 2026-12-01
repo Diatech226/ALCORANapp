@@ -1,6 +1,6 @@
 {
-  "name": "Le Noble Coran",
-  "description": "Application de lecture du Saint Coran en arabe et en français avec signets, reprise de lecture et récitation audio.",
+  "name": "The Noble Quran",
+  "description": "Read the Quran in Arabic with bookmarks, reading progress, and audio recitation.",
   "requestFramePermissions": [],
   "majorCapabilities": []
 }

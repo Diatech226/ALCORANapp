@@ -1,4 +1,3 @@
-import { LanguageContext, languages, translate } from './i18n';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BookmarksScreen } from './components/BookmarksScreen';
 import { LanguageSetupScreen } from './components/LanguageSetupScreen';
@@ -6,7 +5,7 @@ import { AudioTrackState, MiniAudioPlayer } from './components/MiniAudioPlayer';
 import { SurahListScreen } from './components/SurahListScreen';
 import { SurahReaderScreen } from './components/SurahReaderScreen';
 import { TopNav } from './components/TopNav';
-import { getTranslations } from './data/i18n';
+import { getLanguage } from './data/i18n';
 import { useQuranStore } from './hooks/useQuranStore';
 import { getAudioUrls, getGlobalAyahNumber } from './services/quranService';
 import { getSurahSummary } from './data/surahsIndex';
@@ -14,7 +13,6 @@ import { Ayah, ScreenId } from './types/quran';
 
 export default function App() {
   const {
-    hasSelectedLanguage,
     bookmarks,
     readingProgress,
     settings,
@@ -38,38 +36,17 @@ export default function App() {
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioTrackRef = useRef<AudioTrackState | null>(null);
-  const reciterRef = useRef<string>(settings.reciterId);
-  const fallbackUrlRef = useRef<string | null>(null);
+  const stopSource = useRef<(() => void) | null>(null);
+  const toggleSource = useRef<(() => void) | null>(null);
+  const wantsPlayback = useRef(false);
+  const reciterRef = useRef(settings.reciterId);
+  const language = settings.language ?? 'en';
+  const { direction, translations: t } = getLanguage(language);
 
-  const t = getTranslations(settings.language);
-
-  useEffect(() => {
-    audioTrackRef.current = audioTrack;
-  }, [audioTrack]);
-
-  useEffect(() => {
-    reciterRef.current = settings.reciterId;
-  }, [settings.reciterId]);
-
-  const startAudioPlayback = useCallback(
-    (surahNum: number, ayahNum: number, totalAyahs: number, globalAyahNum: number) => {
-      if (!audioRef.current) {
-        audioRef.current = new Audio();
-      }
-      const audio = audioRef.current;
-      const urls = getAudioUrls(reciterRef.current, surahNum, ayahNum, globalAyahNum);
-      fallbackUrlRef.current = urls.fallback;
-      audio.src = urls.primary;
-      audio.load();
-
-      setAudioTrack({
-        surahNumber: surahNum,
-        ayahNumber: ayahNum,
-        totalAyahs,
-        globalAyahNumber: globalAyahNum,
-        isPlaying: true,
-        progressPercent: 0,
-      });
+  const publishTrack = useCallback((track: AudioTrackState | null) => {
+    audioTrackRef.current = track;
+    setAudioTrack(track);
+  }, []);
 
   const playAyahTrack = useCallback(function play(surahNumber: number, ayahNumber: number, autoplay = true) {
     const totalAyahs = getSurahSummary(surahNumber).ayahCount;
@@ -164,7 +141,7 @@ export default function App() {
     (surahNumber: number, ayahNumber?: number) => {
       setActiveSurahNumber(surahNumber);
       setTargetAyahNumber(ayahNumber ?? null);
-    if (ayahNumber == null) window.scrollTo({ top: 0, behavior: "instant" });
+      if (ayahNumber == null) window.scrollTo({ top: 0, behavior: "instant" });
       setActiveScreen('reader');
       updateProgress(surahNumber, ayahNumber ?? 1);
     },
@@ -213,10 +190,16 @@ export default function App() {
     setTargetAyahNumber(null);
   }, []);
 
-  if (!hasSelectedLanguage) {
+  useEffect(() => {
+    document.documentElement.lang = language;
+    document.documentElement.dir = direction;
+    document.title = t.appName;
+  }, [language, direction, t.appName]);
+
+  if (!settings.language) {
     return (
       <LanguageSetupScreen
-        initialLanguage={settings.language}
+        initialLanguage={language}
         onConfirmLanguage={completeLanguageOnboarding}
       />
     );
@@ -224,7 +207,7 @@ export default function App() {
 
   return (
     <div
-      dir={settings.language === 'ar' ? 'rtl' : 'ltr'}
+      dir={direction}
       className="min-h-screen bg-[#FAF8F5] dark:bg-[#121614] text-[#1C1E21] dark:text-[#ECE9E2] transition-colors"
     >
       <TopNav
@@ -240,7 +223,7 @@ export default function App() {
           readingProgress={readingProgress}
           bookmarks={bookmarks}
           theme={settings.theme}
-          language={settings.language}
+          language={language}
           t={t}
           onToggleTheme={() =>
             updateSettings({ theme: settings.theme === 'dark' ? 'light' : 'dark' })
@@ -276,7 +259,7 @@ export default function App() {
         <BookmarksScreen
           bookmarks={bookmarks}
           readingProgress={readingProgress}
-          language={settings.language}
+          language={language}
           t={t}
           onOpenAyah={handleOpenSurah}
           onRemoveBookmark={removeBookmark}
@@ -298,6 +281,5 @@ export default function App() {
         />
       )}
     </div>
-    </LanguageContext.Provider>
   );
 }

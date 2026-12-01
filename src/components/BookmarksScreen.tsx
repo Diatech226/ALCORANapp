@@ -1,4 +1,3 @@
-import { useInterfaceLanguage, useLanguage } from '../i18n';
 import {
   ArrowRight,
   Bookmark,
@@ -27,7 +26,7 @@ interface BookmarksScreenProps {
 type BookmarkFilter = 'all' | 'with-notes';
 
 function formatDateForLanguage(isoDate: string, language: AppLanguage): string {
-  const locale = language === 'ar' ? 'ar-SA' : 'fr-FR';
+  const locale = language === 'ar' ? 'ar-SA' : Intl.DateTimeFormat.supportedLocalesOf(language).length ? language : 'en';
   try {
     return new Intl.DateTimeFormat(locale, {
       day: 'numeric',
@@ -49,8 +48,6 @@ export function BookmarksScreen({
   onUpdateNote,
   onGoToSurahs,
 }: BookmarksScreenProps) {
-  const t = useLanguage();
-  const language = useInterfaceLanguage();
   const [searchQuery, setSearchQuery] = useState('');
   const [filterMode, setFilterMode] = useState<BookmarkFilter>('all');
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -72,8 +69,6 @@ export function BookmarksScreen({
       const surah = getSurahSummary(b.surahNumber);
       return (
         surah.transliteration.toLowerCase().includes(q) ||
-        surah.frenchTitle.toLowerCase().includes(q) ||
-        b.fr.toLowerCase().includes(q) ||
         (b.note && b.note.toLowerCase().includes(q)) ||
         `${b.surahNumber}:${b.ayahNumber}`.includes(q)
       );
@@ -93,7 +88,6 @@ export function BookmarksScreen({
         globalAyahNumber: b.globalAyahNumber,
         juz: b.juz,
         ar: b.ar,
-        fr: b.fr,
       },
       noteDraft
     );
@@ -123,8 +117,7 @@ export function BookmarksScreen({
               {t.savedReadingPosition}
             </p>
             <h2 className="font-editorial text-xl font-semibold text-[#1C1E21] dark:text-[#ECE9E2] mt-1">
-              {progressSurah.number}. {progressSurah.transliteration} —{' '}
-              {language === "fr" ? progressSurah.frenchTitle : progressSurah.transliteration}
+              {progressSurah.number}. {progressSurah.transliteration}
             </h2>
             <p className="text-sm text-[#5A5F66] dark:text-[#A4ADA8] mt-0.5 tabular-nums">
               {t.verseOf(readingProgress.ayahNumber, progressSurah.ayahCount)} · Juz{' '}
@@ -164,7 +157,7 @@ export function BookmarksScreen({
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  aria-label="Effacer la recherche"
+                  aria-label={t.clearSearch}
                   className="min-h-[44px] min-w-[44px] flex items-center justify-center absolute right-0 top-1/2 -translate-y-1/2 text-[#5A5F66] dark:text-[#A4ADA8] cursor-pointer"
                 >
                   <X className="w-4 h-4" />
@@ -261,11 +254,11 @@ export function BookmarksScreen({
                       className="text-left group cursor-pointer"
                     >
                       <h3 className="font-editorial text-lg font-semibold text-[#1C1E21] dark:text-[#ECE9E2] group-hover:text-[#0F5C4D] dark:group-hover:text-[#5EC4A6] transition-colors">
-                        {surah.number}. {surah.transliteration} — {surah.frenchTitle}
+                        {surah.number}. {surah.transliteration}
                       </h3>
                     </button>
                     <p className="text-xs text-[#5A5F66] dark:text-[#A4ADA8] mt-0.5 tabular-nums">
-                      {t.verseLabel(b.ayahNumber)} · Juz {b.juz} ·{' '}
+                      {t.verseLabel(b.ayahNumber)} · {t.juz} {b.juz} ·{' '}
                       {t.savedOn(formatDateForLanguage(b.createdAt, language))}
                     </p>
                   </div>
@@ -292,7 +285,7 @@ export function BookmarksScreen({
                     <button
                       type="button"
                       onClick={() => onRemoveBookmark(b.id)}
-                      aria-label={`Supprimer ${b.surahNumber}:${b.ayahNumber}`}
+                      aria-label={`${t.deleteBookmark} ${b.surahNumber}:${b.ayahNumber}`}
                       className="min-h-[44px] min-w-[40px] flex items-center justify-center text-[#5A5F66] dark:text-[#A4ADA8] hover:text-[#BA1A1A] dark:hover:text-[#FFB4AB] rounded-lg transition-colors cursor-pointer"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -300,7 +293,7 @@ export function BookmarksScreen({
                   </div>
                 </div>
 
-                {/* Arabic & French Preview */}
+                {/* Arabic verse preview */}
                 <div className="pt-4">
                   <p
                     lang="ar"
@@ -311,12 +304,6 @@ export function BookmarksScreen({
                     <span className="text-[#B8860B] dark:text-[#E0AF3E] text-[0.85em] px-1 select-none">
                       ﴿{toArabicIndicDigits(b.ayahNumber)}﴾
                     </span>
-                  </p>
-                  <p
-                    dir="ltr"
-                    className="font-french-prose text-base leading-[26px] text-[#1C1E21] dark:text-[#E2DFD7] dark:tracking-[0.005em] mt-3"
-                  >
-                    {b.fr}
                   </p>
                 </div>
 
@@ -335,7 +322,7 @@ export function BookmarksScreen({
                       value={noteDraft}
                       onChange={(e) => setNoteDraft(e.target.value)}
                       placeholder={t.notePlaceholder}
-                      className="font-french-prose w-full p-3 bg-[#FAF8F5] dark:bg-[#121614] border border-[#E6E1D8] dark:border-[#2C3530] rounded-lg text-sm text-[#1C1E21] dark:text-[#ECE9E2] placeholder:text-[#5A5F66] dark:placeholder:text-[#A4ADA8] focus:border-[#0F5C4D] dark:focus:border-[#5EC4A6] focus:outline-none"
+                      className="font-latin-prose w-full p-3 bg-[#FAF8F5] dark:bg-[#121614] border border-[#E6E1D8] dark:border-[#2C3530] rounded-lg text-sm text-[#1C1E21] dark:text-[#ECE9E2] placeholder:text-[#5A5F66] dark:placeholder:text-[#A4ADA8] focus:border-[#0F5C4D] dark:focus:border-[#5EC4A6] focus:outline-none"
                     />
                     <div className="mt-3 flex justify-end gap-2">
                       <button
@@ -360,7 +347,7 @@ export function BookmarksScreen({
                       <span className="block text-xs font-semibold text-[#0F5C4D] dark:text-[#5EC4A6] mb-0.5">
                         {t.personalNote}
                       </span>
-                      <p className="font-french-prose leading-relaxed">{b.note}</p>
+                      <p className="font-latin-prose leading-relaxed">{b.note}</p>
                     </div>
                   )
                 )}

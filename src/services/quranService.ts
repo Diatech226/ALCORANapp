@@ -5,9 +5,8 @@ const ALQURAN_CLOUD_BASE = 'https://api.alquran.cloud/v1';
 const BISMILLAH_PREFIX = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ';
 
 const arabicEdition = 'quran-uthmani';
-const frenchEdition = 'fr.hamidullah';
+const englishEdition = 'en.pickthall';
 export const TRANSLATORS: Record<TranslationEdition, string> = {
-  'fr.hamidullah': 'Muhammad Hamidullah',
   'en.pickthall': 'Mohammed Marmaduke William Pickthall',
 };
 
@@ -78,7 +77,7 @@ function indexedVerses(surah: number, edition?: EditionResponse) {
 }
 
 async function fetchEditions(surah: number, selected: TranslationEdition) {
-  const ids = [...new Set([arabicEdition, frenchEdition, selected])];
+  const ids = [arabicEdition, selected];
   const response = await fetch(`${ALQURAN_CLOUD_BASE}/surah/${surah}/editions/${ids.join(',')}`, {
     signal: AbortSignal.timeout(5000),
   });
@@ -90,7 +89,7 @@ async function fetchEditions(surah: number, selected: TranslationEdition) {
       : [];
     return indexedVerses(surah, matching.length === 1 ? matching[0] : undefined);
   };
-  return { arabic: find(arabicEdition), french: find(frenchEdition), selected: find(selected) };
+  return { arabic: find(arabicEdition), selected: find(selected) };
 }
 
 function stripBasmala(text: string, surah: number, verse: number) {
@@ -124,14 +123,12 @@ async function fetchDetail(surah: number, selected: TranslationEdition): Promise
     const arabic = remote?.arabic.get(n);
     const text = arabic?.text ?? localRow?.ar;
     if (!text) throw new Error('surahUnavailable');
-    const fr = remote?.french.get(n)?.text ?? localRow?.fr ?? '';
     return {
       n, g: getGlobalAyahNumber(surah, n)!,
       j: arabic?.juz ?? localRow?.j ?? summary.juz,
       p: arabic?.page ?? localRow?.p ?? 0,
       ar: stripBasmala(text, surah, n),
-      fr,
-      translation: selected === frenchEdition ? fr : remote?.selected.get(n)?.text,
+      translation: remote?.selected.get(n)?.text,
     };
   });
   return {
@@ -144,13 +141,13 @@ async function fetchDetail(surah: number, selected: TranslationEdition): Promise
   };
 }
 
-export function fetchSurahDetail(surahNumber: number, selected: TranslationEdition = frenchEdition): Promise<SurahDetail> {
+export function fetchSurahDetail(surahNumber: number, selected: TranslationEdition = englishEdition): Promise<SurahDetail> {
   const surah = Number.isFinite(surahNumber) ? Math.max(1, Math.min(114, Math.floor(surahNumber))) : 1;
   const key = `${surah}:${selected}`;
   const cached = surahCache.get(key);
   if (cached) return cached;
   const request = fetchDetail(surah, selected).then(detail => {
-    if (detail.source === 'local-cache' || (selected !== frenchEdition && detail.ayahs.some(ayah => !ayah.translation))) {
+    if (detail.source === 'local-cache' || (selected !== englishEdition && detail.ayahs.some(ayah => !ayah.translation))) {
       surahCache.delete(key);
     }
     return detail;

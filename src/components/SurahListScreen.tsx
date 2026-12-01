@@ -1,6 +1,6 @@
 import { ArrowRight, Bookmark, Globe, Moon, Search, Sun, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { Translations } from '../data/i18n';
+import { LANGUAGES, Translations } from '../data/i18n';
 import {
   POPULAR_SURAH_NUMBERS,
   SURAHS_INDEX,
@@ -60,8 +60,6 @@ export function SurahListScreen({
   onChangeLanguage,
   onSelectSurah,
 }: SurahListScreenProps) {
-  const t = useLanguage();
-  const language = useInterfaceLanguage();
   const [searchQuery, setSearchQuery] = useState('');
   const [revelationFilter, setRevelationFilter] = useState<RevelationFilter>('all');
   const [selectedJuz, setSelectedJuz] = useState<number | 'all'>('all');
@@ -101,15 +99,11 @@ export function SurahListScreen({
 
       const translitNorm = normalizeText(s.transliteration);
       const translitCompact = normalizeCompact(s.transliteration);
-      const frenchNorm = normalizeText(s.frenchTitle);
-      const frenchCompact = normalizeCompact(s.frenchTitle);
       const arabicNorm = normalizeArabic(s.arabicName);
 
       const nameMatch =
         translitNorm.includes(q) ||
         translitCompact.includes(qCompact) ||
-        frenchNorm.includes(q) ||
-        frenchCompact.includes(qCompact) ||
         (qArabic.length > 0 && arabicNorm.includes(qArabic));
 
       const embeddedNumber = rawTrimmed.match(/\b(\d{1,3})\b/)?.[1];
@@ -158,9 +152,7 @@ export function SurahListScreen({
             onChange={(e) => onChangeLanguage(e.target.value as AppLanguage)}
             className="min-h-[44px] px-2.5 bg-white dark:bg-[#1A201D] border border-[#E6E1D8] dark:border-[#2C3530] rounded-xl text-xs font-semibold text-[#1C1E21] dark:text-[#ECE9E2] cursor-pointer"
           >
-            <option value="fr">FR</option>
-            <option value="ff">FF</option>
-            <option value="ar">AR</option>
+            {LANGUAGES.map(({ id, nativeName }) => <option key={id} value={id} lang={id}>{nativeName}</option>)}
           </select>
           <button
             type="button"
@@ -193,9 +185,7 @@ export function SurahListScreen({
               onChange={(e) => onChangeLanguage(e.target.value as AppLanguage)}
               className="min-h-[40px] pl-8 pr-3 py-2 bg-white dark:bg-[#1A201D] border border-[#E6E1D8] dark:border-[#2C3530] hover:border-[#0F5C4D] dark:hover:border-[#5EC4A6] rounded-lg text-xs font-semibold text-[#1C1E21] dark:text-[#ECE9E2] transition-colors cursor-pointer"
             >
-              <option value="fr">Français</option>
-              <option value="ff">Fulfulde</option>
-              <option value="ar">العربية</option>
+              {LANGUAGES.map(({ id, nativeName }) => <option key={id} value={id} lang={id}>{nativeName}</option>)}
             </select>
           </div>
 
@@ -234,7 +224,7 @@ export function SurahListScreen({
                   {t.lastReading}
                 </p>
                 <h2 className="font-editorial text-[22px] leading-8 font-semibold text-[#1C1E21] dark:text-[#ECE9E2] mt-1">
-                  {currentSurah.number}. {currentSurah.transliteration} — {currentSurah.frenchTitle}
+                  {currentSurah.number}. {currentSurah.transliteration}
                 </h2>
                 <p className="text-sm text-[#5A5F66] dark:text-[#A4ADA8] mt-1 tabular-nums">
                   {t.verseOf(readingProgress.ayahNumber, currentSurah.ayahCount)} · Juz{' '}
@@ -303,7 +293,7 @@ export function SurahListScreen({
                       {s.number}.
                     </span>
                     <span className="text-sm font-medium text-[#1C1E21] dark:text-[#ECE9E2] group-hover:text-[#0F5C4D] dark:group-hover:text-[#5EC4A6] truncate">
-                      {s.transliteration} · {s.frenchTitle}
+                      {s.transliteration}
                     </span>
                   </div>
                   <span className="font-arabic-verse text-lg text-[#5A5F66] dark:text-[#A4ADA8] group-hover:text-[#0F5C4D] dark:group-hover:text-[#5EC4A6] shrink-0">
@@ -317,7 +307,7 @@ export function SurahListScreen({
       </section>
 
       {/* Search & Filter Toolbar */}
-      <section aria-label={t("Recherche et filtres")} className="mb-6 space-y-3">
+      <section aria-label={t.searchFilters} className="mb-6 space-y-3">
         <div className="flex flex-col sm:flex-row gap-3">
           {/* Search Input */}
           <div className="relative flex-1">
@@ -342,7 +332,7 @@ export function SurahListScreen({
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                aria-label="Effacer la recherche"
+                aria-label={t.clearSearch}
                 className="min-h-[44px] min-w-[44px] flex items-center justify-center absolute right-0 top-1/2 -translate-y-1/2 text-[#5A5F66] dark:text-[#A4ADA8] hover:text-[#1C1E21] dark:hover:text-[#ECE9E2] cursor-pointer"
               >
                 <X className="w-4 h-4" />
@@ -363,7 +353,7 @@ export function SurahListScreen({
               <option value="all">{t.allJuz}</option>
               {Array.from({ length: 30 }, (_, i) => i + 1).map((juz) => (
                 <option key={juz} value={juz}>
-                  {t("Juz")} {juz}
+                  {t.juz} {juz}
                 </option>
               ))}
             </select>
@@ -374,7 +364,7 @@ export function SurahListScreen({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div
             role="group"
-            aria-label="Filtrer par lieu de révélation"
+            aria-label={t.revelationFilter}
             className="inline-flex items-center gap-1 p-1 bg-[#F2EFE9] dark:bg-[#232A26] rounded-lg"
           >
             <button
@@ -476,13 +466,10 @@ export function SurahListScreen({
                         {surah.transliteration}
                       </span>
                     </div>
-                    <p className="text-xs text-[#5A5F66] dark:text-[#A4ADA8] truncate">
-                      {surah.frenchTitle}
-                    </p>
                     <div className="flex items-center gap-1.5 text-[11px] text-[#5A5F66] dark:text-[#A4ADA8] mt-1 tabular-nums">
                       <span>{t.revelationLabel(surah.revelation)}</span>
                       <span aria-hidden="true">·</span>
-                      <span>{surah.ayahCount} {t("v.")}</span>
+                      <span>{t.versesCountLabel(surah.ayahCount)}</span>
                       {bookmarkCount > 0 && (
                         <>
                           <span aria-hidden="true">·</span>
