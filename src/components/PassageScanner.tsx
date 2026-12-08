@@ -11,9 +11,10 @@ const labels = {
     photo: 'Import a photo', capture: 'Take photo', close: 'Close',
     instructions: 'Frame a few Arabic words. Photos are processed on this device.',
     text: 'Arabic text to search', search: 'Find verse', processing: 'Reading the image or searching for a verse…',
+    engineUnavailable: 'Photo recognition is unavailable. Try again or enter the Arabic text.',
     failed: 'Could not read this photo. Try a sharper image or enter the Arabic text.',
     noMatch: 'No match. Try more Arabic words or correct the recognized text.',
-    tooLarge: 'Choose an image under 20 MB.', results: 'Matching verses',
+    tooLarge: 'Choose an image under 20 MB.', results: 'Matching verses', approximate: 'Possible matches. Check the Arabic before choosing.',
   },
   ar: {
     scan: 'مسح مقطع من القرآن', camera: 'استخدم الكاميرا', cameraPending: 'في انتظار إذن الكاميرا…',
@@ -21,9 +22,10 @@ const labels = {
     photo: 'استيراد صورة', capture: 'التقاط صورة', close: 'إغلاق',
     instructions: 'ضع بضع كلمات عربية داخل الإطار. تُعالَج الصور على هذا الجهاز.',
     text: 'النص العربي للبحث', search: 'ابحث عن الآية', processing: 'جارٍ قراءة الصورة أو البحث عن الآية…',
+    engineUnavailable: 'التعرّف على النص في الصور غير متاح. حاول مجددًا أو أدخل النص العربي.',
     failed: 'تعذرت قراءة الصورة. جرّب صورة أوضح أو أدخل النص العربي.',
     noMatch: 'لا توجد نتيجة مطابقة. أضف كلمات عربية أو صحح النص المستخرج.',
-    tooLarge: 'اختر صورة أصغر من ٢٠ ميغابايت.', results: 'الآيات المطابقة',
+    tooLarge: 'اختر صورة أصغر من ٢٠ ميغابايت.', results: 'الآيات المطابقة', approximate: 'نتائج محتملة. تحقّق من النص العربي قبل الاختيار.',
   },
   ff: {
     scan: 'Ƴeewto taƴre Alkur’aana', camera: 'Huutoro kamera', cameraPending: 'Sabbo yamiroore kamera…',
@@ -31,9 +33,10 @@ const labels = {
     photo: 'Suɓo natal', capture: 'Ƴettu natal', close: 'Uddu',
     instructions: 'Hollu kelme Arabre yoga. Natal ngol ƴeewtete ɗoo e kaɓirgol ngol.',
     text: 'Binndi Arabre ngam yiylorde', search: 'Yiylo aaya', processing: 'Ina jannga natal ngol walla yiyla aaya…',
+    engineUnavailable: 'Janngugol natal ngol heɓotaako. Etto kadi walla winndu binndi Arabre.',
     failed: 'Natal ngol janngaaki. Etto natal laaɓngol walla winndu binndi Arabre.',
     noMatch: 'Alaa aaya nannduɗo. Ɓeydu kelme Arabre walla feewnu binndi ɗin.',
-    tooLarge: 'Suɓo natal les 20 MB.', results: 'Aayeeje nannduɗe',
+    tooLarge: 'Suɓo natal les 20 MB.', results: 'Aayeeje nannduɗe', approximate: 'Ina waawi nanndude. Ƴeewto binndi Arabre hade suɓaade.',
   },
 } satisfies Record<AppLanguage, Record<string, string>>;
 
@@ -59,16 +62,17 @@ export function PassageScanner({ language, onOpenVerse }: {
   const stream = useRef<MediaStream | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const cameraRequest = useRef(0);
-  const work = useRef(0);
+  const work = useRef<AbortController | null>(null);
   const [camera, setCamera] = useState<'off' | 'requesting' | 'ready' | 'unavailable'>('off');
+  const [canCapture, setCanCapture] = useState(false);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<'failed' | 'tooLarge' | null>(null);
-  const [matches, setMatches] = useState<PassageVerse[] | null>(null);
+  const [message, setMessage] = useState<'failed' | 'engineUnavailable' | 'tooLarge' | null>(null);
+  const [matches, setMatches] = useState<ReturnType<typeof findPassage> | null>(null);
 
   useEffect(() => () => {
     cameraRequest.current++;
-    work.current++;
+    work.current?.abort();
     stream.current?.getTracks().forEach(track => track.stop());
   }, []);
 
@@ -77,6 +81,7 @@ export function PassageScanner({ language, onOpenVerse }: {
     stream.current?.getTracks().forEach(track => track.stop());
     stream.current = null;
     if (video.current) video.current.srcObject = null;
+    setCanCapture(false);
     setCamera('off');
   }
 
@@ -107,7 +112,7 @@ export function PassageScanner({ language, onOpenVerse }: {
   }
 
   function finishSession() {
-    work.current++;
+    work.current?.abort();
     stopCamera();
     setText('');
     setBusy(false);
@@ -117,7 +122,9 @@ export function PassageScanner({ language, onOpenVerse }: {
   }
 
   async function runSearch(input: string | Blob) {
-    const job = ++work.current;
+    work.current?.abort();
+    const job = new AbortController();
+    work.current = job;
     setMatches(null);
     setMessage(null);
     if (typeof input !== 'string' && input.size > 20 * 1024 * 1024) {
@@ -126,15 +133,16 @@ export function PassageScanner({ language, onOpenVerse }: {
     }
     setBusy(true);
     try {
-      const recognized = typeof input === 'string' ? input : await (await import('../services/passageOcr')).recognizePassage(input);
+      const recognized = typeof input === 'string' ? input : await (await import('../services/passageOcr')).recognizePassage(input, job.signal);
+      if (job.signal.aborted) return;
       const verses = await loadCorpus();
-      if (job !== work.current) return;
+      if (job.signal.aborted) return;
       setText(recognized);
       setMatches(findPassage(recognized, verses));
-    } catch {
-      if (job === work.current) setMessage('failed');
+    } catch (error) {
+      if (!job.signal.aborted) setMessage(error instanceof Error && error.message === 'ocrUnavailable' ? 'engineUnavailable' : 'failed');
     } finally {
-      if (job === work.current) setBusy(false);
+      if (!job.signal.aborted) setBusy(false);
     }
   }
 
@@ -170,12 +178,12 @@ export function PassageScanner({ language, onOpenVerse }: {
         </div>
         <p className="mb-3 text-sm">{t.instructions}</p>
         <video ref={video} autoPlay muted playsInline className="mb-3 max-h-64 w-full rounded-lg bg-black"
-          hidden={camera !== 'ready'} />
+          hidden={camera !== 'ready'} onLoadedData={() => setCanCapture(true)} />
         {camera === 'requesting' && <p role="status">{t.cameraPending}</p>}
         {camera === 'unavailable' && <p role="status">{t.cameraUnavailable}</p>}
         <div className="my-3 flex flex-wrap gap-2">
           {camera === 'ready' ? (
-            <button type="button" disabled={busy} onClick={capture} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[#0F5C4D] px-3 text-white">
+            <button type="button" disabled={busy || !canCapture} onClick={capture} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[#0F5C4D] px-3 text-white">
               <Camera size={16} aria-hidden="true" /> {t.capture}
             </button>
           ) : camera !== 'requesting' && (
@@ -200,11 +208,12 @@ export function PassageScanner({ language, onOpenVerse }: {
         </form>
         {busy && <p role="status" className="mt-3">{t.processing}</p>}
         {message && <p role="alert" className="mt-3">{t[message]}</p>}
-        {matches?.length === 0 && <p role="status" className="mt-3">{t.noMatch}</p>}
-        {!!matches?.length && (
+        {matches?.verses.length === 0 && <p role="status" className="mt-3">{t.noMatch}</p>}
+        {!!matches?.verses.length && (
           <section aria-label={t.results} className="mt-4 space-y-2">
             <h3 className="font-semibold">{t.results}</h3>
-            {matches.map(row => (
+            {matches.approximate && <p className="text-sm" role="status">{t.approximate}</p>}
+            {matches.verses.map(row => (
               <button key={`${row.surah}:${row.verse}`} type="button" className="block w-full rounded-lg border p-3 text-start"
                 onClick={() => { dialog.current?.close(); onOpenVerse(row.surah, row.verse); }}>
                 <bdi>{getSurahSummary(row.surah).transliteration} · {row.surah}:{row.verse}</bdi>

@@ -1,21 +1,36 @@
-import { createWorker, OEM, PSM } from 'tesseract.js';
-import workerUrl from 'tesseract.js/dist/worker.min.js?url';
-import coreUrl from 'tesseract.js-core/tesseract-core-lstm.wasm.js?url';
+type OcrResult = { text: string } | { error: 'unavailable' | 'invalidImage' };
 
-export async function recognizePassage(image: Blob): Promise<string> {
-  // All engine and language assets are served by the app, including the WebView.
-  const worker = await createWorker('ara', OEM.LSTM_ONLY, {
-    workerPath: workerUrl,
-    corePath: coreUrl,
-    langPath: new URL('ocr/', document.baseURI).href,
-    workerBlobURL: false,
-    cacheMethod: 'none',
+export function recognizePassage(image: Blob, signal: AbortSignal): Promise<string> {
+  signal.throwIfAborted();
+  return new Promise((resolve, reject) => {
+    // Owning the OCR worker lets us terminate it and its Tesseract subworker,
+    // including while the model or the engine is still loading.
+    const worker = new Worker(new URL('./passageOcr.worker.ts', import.meta.url), { type: 'module' });
+    function finish(error: unknown, text?: string) {
+      worker.terminate();
+      clearTimeout(timer);
+      signal.removeEventListener('abort', abort);
+      if (error) reject(error);
+      else resolve(text ?? '');
+    }
+    function abort() {
+      finish(signal.reason);
+    }
+    const timer = setTimeout(() => finish(new Error('ocrUnavailable')), 45_000);
+    signal.addEventListener('abort', abort, { once: true });
+    worker.onmessage = ({ data }: MessageEvent<OcrResult>) => {
+      if ('error' in data) finish(new Error(data.error === 'unavailable' ? 'ocrUnavailable' : 'ocrInvalidImage'));
+      else finish(null, data.text);
+    };
+    worker.onerror = event => {
+      event.preventDefault();
+      finish(new Error('ocrUnavailable'));
+    };
+    worker.onmessageerror = () => finish(new Error('ocrUnavailable'));
+    try {
+      worker.postMessage(image);
+    } catch (error) {
+      finish(error);
+    }
   });
-  try {
-    await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK });
-    const { data } = await worker.recognize(image);
-    return data.text.trim();
-  } finally {
-    await worker.terminate();
-  }
 }

@@ -36,7 +36,13 @@ Audio uses the [Islamic Network CDN](https://cdn.islamic.network/) as its primar
 
 - After choosing an interface language, the first tap plays **السلام عليكم** using a bundled Arabic greeting synthesized with eSpeak NG. The app remembers successful playback locally.
 - **Scan a Quran passage** requests camera access as soon as the scanner opens. On the web, camera access requires HTTPS or localhost. On Android the WebView requests the camera permission declared in the manifest. The scanner never requests microphone access. If the camera is denied or unavailable, import an image with the system file picker.
-- Frame a short Arabic passage or import a sharp, tightly cropped photo. Tesseract.js and its Arabic model run on the device. Images are not uploaded. Edit the recognized text if needed, then select a matching reference to open the original verse and its translation when available. Multiple references are listed when the passage is ambiguous. The OCR engine, model and search index are bundled; the Pickthall translation still uses the edition provider.
+- Frame a short Arabic passage or import a sharp, tightly cropped photo. Tesseract.js and its Arabic model run on the device. Images are not uploaded. Edit the recognized text if needed, then select a matching reference to open the original verse and its translation when available. Multiple references are listed when the passage is ambiguous. If there is no exact match, the scanner can suggest verses for a single-letter OCR error in a query of three or more words. Suggestions are marked for manual verification. The OCR engine, model and search index are bundled; the Pickthall translation still uses the edition provider.
+
+## Production hosting
+
+Run `npm ci`, `npm run lint`, `npm test`, and `npm run build`. Publish the complete `dist/` directory at the site root over HTTPS. Keep the `ocr/`, `audio/`, `assets/`, and `data/` directories together with `index.html`. Deploy the output as a unit so the HTML and the hashed JavaScript assets refer to the same build.
+
+After deployment, check that camera permission is requested on the first scanner opening, photo import works after refusal, and typing an Arabic passage still works when the OCR model fails to load. Verify camera permission and capture again in the Android WebView before publishing an Android release.
 
 ## Validation
 
