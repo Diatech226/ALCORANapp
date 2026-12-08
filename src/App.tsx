@@ -37,6 +37,7 @@ export default function App() {
 
   const [showGreeting, setShowGreeting] = useState(false);
   const greetingStarted = useRef(false);
+  const greetingToast = useRef<HTMLParagraphElement>(null);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioTrackRef = useRef<AudioTrackState | null>(null);
@@ -200,22 +201,29 @@ export default function App() {
     document.title = t.appName;
   }, [language, direction, t.appName]);
 
-  function greetOnFirstTouch(event: React.MouseEvent) {
-    if (event.detail === 0 || !event.nativeEvent.isTrusted || greetingStarted.current) return;
+  useEffect(() => {
+    if (!showGreeting) return;
+    // Use the top layer when available so the welcome stays visible even if
+    // the first tap opens the scanner dialog.
+    greetingToast.current?.showPopover?.();
+    const timer = window.setTimeout(() => setShowGreeting(false), 4000);
+    return () => window.clearTimeout(timer);
+  }, [showGreeting]);
+
+  function greetOnFirstTouch() {
+    if (greetingStarted.current) return;
     greetingStarted.current = true;
-    const key = 'quran_welcome_played_v1';
+    const key = 'quran_welcome_toast_seen_v1';
     try {
       if (localStorage.getItem(key)) return;
+      localStorage.setItem(key, '1');
     } catch {
-      // The greeting can still run once this session when storage is disabled.
+      // The greeting still appears once this session if storage is disabled.
     }
     setShowGreeting(true);
     const greeting = new Audio(new URL('audio/assalamu-alaykum.mp3', document.baseURI).href);
-    void greeting.play().then(() => {
-      try { localStorage.setItem(key, '1'); } catch { /* storage unavailable */ }
-    }).catch(() => {
-      // Keep the visible greeting and allow the next touch to retry playback.
-      greetingStarted.current = false;
+    void greeting.play().catch(() => {
+      // The written welcome remains visible if playback is unavailable.
     });
   }
 
@@ -231,7 +239,9 @@ export default function App() {
   return (
     <div
       dir={direction}
-      onClickCapture={greetOnFirstTouch}
+      onClickCapture={event => {
+        if (event.detail > 0 && event.nativeEvent.isTrusted) greetOnFirstTouch();
+      }}
       className="min-h-screen bg-[#FAF8F5] dark:bg-[#121614] text-[#1C1E21] dark:text-[#ECE9E2] transition-colors"
     >
       <TopNav
@@ -244,7 +254,12 @@ export default function App() {
 
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-5 pt-3 sm:px-6">
         <PassageScanner language={language} onOpenVerse={handleOpenSurah} />
-        {showGreeting && <p role="status" lang="ar" dir="rtl" className="font-arabic-verse text-xl">السلام عليكم</p>}
+        {showGreeting && (
+          <p ref={greetingToast} popover="manual" role="status" lang="ar" dir="rtl"
+            className="pointer-events-none fixed inset-auto top-[max(1rem,env(safe-area-inset-top))] left-1/2 z-50 m-0 -translate-x-1/2 rounded-full bg-[#0F5C4D] px-5 py-2 text-xl text-white shadow-lg font-arabic-verse">
+            السلام عليكم
+          </p>
+        )}
       </div>
 
       {activeScreen === 'surahs' && (

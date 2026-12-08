@@ -34,7 +34,7 @@ Audio uses the [Islamic Network CDN](https://cdn.islamic.network/) as its primar
 
 ## Welcome and passage scanner
 
-- After choosing an interface language, the first tap plays **السلام عليكم** using a bundled Arabic greeting synthesized with eSpeak NG. The app remembers successful playback locally.
+- After choosing an interface language, the first tap plays the bundled Arabic greeting and shows **السلام عليكم** as a welcome toast for four seconds. The written welcome still appears if audio playback is unavailable. The app remembers locally that the welcome has been shown.
 - **Scan a Quran passage** requests camera access as soon as the scanner opens. On the web, camera access requires HTTPS or localhost. On Android the WebView requests the camera permission declared in the manifest. The scanner never requests microphone access. If the camera is denied or unavailable, import an image with the system file picker.
 - Frame a short Arabic passage or import a sharp, tightly cropped photo. Tesseract.js and its Arabic model run on the device. Images are not uploaded. Edit the recognized text if needed, then select a matching reference to open the original verse and its translation when available. Multiple references are listed when the passage is ambiguous. If there is no exact match, the scanner can suggest verses for a single-letter OCR error in a query of three or more words. Suggestions are marked for manual verification. The OCR engine, model and search index are bundled; the Pickthall translation still uses the edition provider.
 
