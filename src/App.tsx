@@ -221,10 +221,7 @@ export default function App() {
       // The greeting still appears once this session if storage is disabled.
     }
     setShowGreeting(true);
-    const greeting = new Audio(new URL('audio/assalamu-alaykum.mp3', document.baseURI).href);
-    void greeting.play().catch(() => {
-      // The written welcome remains visible if playback is unavailable.
-    });
+
   }
 
   if (!settings.language) {
