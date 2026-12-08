@@ -32,6 +32,12 @@ The [provider's edition metadata](https://api.alquran.cloud/v1/surah/1/en.pickth
 
 Audio uses the [Islamic Network CDN](https://cdn.islamic.network/) as its primary source, with [EveryAyah](https://everyayah.com/) as a fallback. The player follows the surah and verse of the source that actually starts playing. The primary URL uses the global verse number, and the fallback uses the surah and verse numbers.
 
+## Welcome and passage scanner
+
+- After choosing an interface language, the first tap plays **السلام عليكم** using a bundled Arabic greeting synthesized with eSpeak NG. The app remembers successful playback locally.
+- **Scan a Quran passage** requests camera access as soon as the scanner opens. On the web, camera access requires HTTPS or localhost. On Android the WebView requests the camera permission declared in the manifest. The scanner never requests microphone access. If the camera is denied or unavailable, import an image with the system file picker.
+- Frame a short Arabic passage or import a sharp, tightly cropped photo. Tesseract.js and its Arabic model run on the device. Images are not uploaded. Edit the recognized text if needed, then select a matching reference to open the original verse and its translation when available. Multiple references are listed when the passage is ambiguous. The OCR engine, model and search index are bundled; the Pickthall translation still uses the edition provider.
+
 ## Validation
 
 `npm test` checks all 6,236 global verse numbers, out-of-order and invalid edition data, and basmala handling in surahs 1, 2 and 9. It renders the production verse text component and checks that the displayed and copied content use the same translation, including the localized fallback for a missing verse.

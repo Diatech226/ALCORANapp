@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { PassageScanner } from './components/PassageScanner';
 import { BookmarksScreen } from './components/BookmarksScreen';
 import { LanguageSetupScreen } from './components/LanguageSetupScreen';
 import { AudioTrackState, MiniAudioPlayer } from './components/MiniAudioPlayer';
@@ -33,6 +34,9 @@ export default function App() {
   );
   const [targetAyahNumber, setTargetAyahNumber] = useState<number | null>(null);
   const [audioTrack, setAudioTrack] = useState<AudioTrackState | null>(null);
+
+  const [showGreeting, setShowGreeting] = useState(false);
+  const greetingStarted = useRef(false);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioTrackRef = useRef<AudioTrackState | null>(null);
@@ -196,6 +200,25 @@ export default function App() {
     document.title = t.appName;
   }, [language, direction, t.appName]);
 
+  function greetOnFirstTouch(event: React.MouseEvent) {
+    if (event.detail === 0 || !event.nativeEvent.isTrusted || greetingStarted.current) return;
+    greetingStarted.current = true;
+    const key = 'quran_welcome_played_v1';
+    try {
+      if (localStorage.getItem(key)) return;
+    } catch {
+      // The greeting can still run once this session when storage is disabled.
+    }
+    setShowGreeting(true);
+    const greeting = new Audio(new URL('audio/assalamu-alaykum.mp3', document.baseURI).href);
+    void greeting.play().then(() => {
+      try { localStorage.setItem(key, '1'); } catch { /* storage unavailable */ }
+    }).catch(() => {
+      // Keep the visible greeting and allow the next touch to retry playback.
+      greetingStarted.current = false;
+    });
+  }
+
   if (!settings.language) {
     return (
       <LanguageSetupScreen
@@ -208,6 +231,7 @@ export default function App() {
   return (
     <div
       dir={direction}
+      onClickCapture={greetOnFirstTouch}
       className="min-h-screen bg-[#FAF8F5] dark:bg-[#121614] text-[#1C1E21] dark:text-[#ECE9E2] transition-colors"
     >
       <TopNav
@@ -217,6 +241,11 @@ export default function App() {
         bookmarkCount={bookmarks.length}
         t={t}
       />
+
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-5 pt-3 sm:px-6">
+        <PassageScanner language={language} onOpenVerse={handleOpenSurah} />
+        {showGreeting && <p role="status" lang="ar" dir="rtl" className="font-arabic-verse text-xl">السلام عليكم</p>}
+      </div>
 
       {activeScreen === 'surahs' && (
         <SurahListScreen
