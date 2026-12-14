@@ -147,7 +147,7 @@ export function fetchSurahDetail(surahNumber: number, selected: TranslationEditi
   const cached = surahCache.get(key);
   if (cached) return cached;
   const request = fetchDetail(surah, selected).then(detail => {
-    if (detail.source === 'local-cache' || (selected !== englishEdition && detail.ayahs.some(ayah => !ayah.translation))) {
+    if (detail.source === 'local-cache' || detail.ayahs.some(ayah => !ayah.translation)) {
       surahCache.delete(key);
     }
     return detail;

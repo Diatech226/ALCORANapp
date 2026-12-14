@@ -1,0 +1,41 @@
+plugins {
+    id 'com.android.application' version '8.13.0'
+}
+
+android {
+    namespace 'com.diatech226.alcoranapp'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'com.diatech226.alcoranapp'
+        minSdk 24
+        targetSdk 36
+        versionCode 1
+        versionName '1.0'
+    }
+
+    buildTypes {
+        debug { applicationIdSuffix '.native' }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+def quranAssets = tasks.register('syncQuranAssets', Sync) {
+    from(rootProject.file('../public')) { include 'data/surahs/*.json' }
+    into(layout.buildDirectory.dir('generated/quran-assets'))
+}
+android.sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/quran-assets'))
+tasks.named('preBuild').configure { dependsOn(quranAssets) }
+
+dependencies {
+    implementation 'androidx.activity:activity:1.11.0'
+    implementation 'cz.adaptech.tesseract4android:tesseract4android:4.9.0'
+    implementation 'androidx.exifinterface:exifinterface:1.4.1'
+    implementation 'androidx.recyclerview:recyclerview:1.4.0'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20250517'
+}

@@ -67,3 +67,25 @@ test('editions are joined by identity, with per-verse fallback and correct basma
   assert.equal(ninth.ayahs[0].translation, undefined);
   assert.equal((await fetchSurahDetail(2)).ayahs[1].translation, undefined);
 });
+
+test('retries a missing translation and caches a complete edition', async t => {
+  const local = await localSurah(112);
+  let requests = 0;
+  t.mock.method(globalThis, 'fetch', async (url: string) => {
+    if (url.startsWith('/data/')) return Response.json(local);
+    const edition = (identifier: string) => ({
+      number: 112,
+      edition: { identifier },
+      ayahs: local.ayahs.map(ayah => ({
+        number: ayah.g, numberInSurah: ayah.n, juz: ayah.j, page: ayah.p,
+        text: identifier === 'quran-uthmani' ? ayah.ar : 'published fixture',
+      })),
+    });
+    const arabic = edition('quran-uthmani');
+    return Response.json({ data: ++requests === 1 ? [arabic] : [arabic, edition('en.pickthall')] });
+  });
+  assert.equal((await fetchSurahDetail(112)).ayahs[0].translation, undefined);
+  assert.equal((await fetchSurahDetail(112)).ayahs[0].translation, 'published fixture');
+  assert.equal((await fetchSurahDetail(112)).ayahs[0].translation, 'published fixture');
+  assert.equal(requests, 2);
+});

@@ -2,6 +2,8 @@
 
 ALCORANapp is a React 19 Quran reader with 114 surahs, verse navigation, bookmarks, personal notes, and verse-by-verse recitation. Reading position and preferences are stored in the browser or Android WebView.
 
+A separate [native Android project in Java](android-native/README.md) is available for Android Studio. It shares the bundled Quran data with the web app.
+
 ## Run locally
 
 Use Node.js 24 and npm.
