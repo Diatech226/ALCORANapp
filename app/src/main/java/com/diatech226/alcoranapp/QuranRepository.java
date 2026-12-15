@@ -1,0 +1,203 @@
+package com.diatech226.alcoranapp;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Pattern;
+
+final class QuranRepository {
+    record Verse(int surah, int number, int global, int juz, int page, String arabic) {}
+    record Surah(int number, String name, String arabic, String revelation, int count, Map<Integer, Integer> starts) {}
+    record Reciter(String name, String edition, int bitrate, String fallbackFolder) {
+        String url(Verse verse, boolean fallback) {
+            if (fallback) return String.format(java.util.Locale.US, "https://everyayah.com/data/%s/%03d%03d.mp3",
+                    fallbackFolder, verse.surah, verse.number);
+            return "https://cdn.islamic.network/quran/audio/" + bitrate + "/" + edition + "/" + verse.global + ".mp3";
+        }
+    }
+    record Match(List<Verse> verses, boolean approximate) {}
+    private static final Pattern MARKS = Pattern.compile("[\\p{M}\\p{Cf}ـ]");
+    private static final Pattern NON_ARABIC = Pattern.compile("[^\\p{IsArabic}\\s]|\\p{N}");
+    private static final Pattern SPACES = Pattern.compile("\\s+");
+
+    interface Assets { InputStream open(String path) throws IOException; }
+    private final Assets assets;
+    final List<Surah> surahs = new ArrayList<>();
+    final List<Reciter> reciters = new ArrayList<>();
+    final JSONArray languages;
+    private final Map<Integer, List<Verse>> local = new HashMap<>();
+    private final Map<Integer, Map<Integer, String>> translations = new java.util.concurrent.ConcurrentHashMap<>();
+
+    QuranRepository(Assets assets) throws IOException, JSONException {
+        this.assets = assets;
+        JSONObject catalog = new JSONObject(asset("catalog.json"));
+        JSONArray entries = catalog.getJSONArray("surahs");
+        for (int i = 0; i < entries.length(); i++) {
+            JSONObject item = entries.getJSONObject(i);
+            JSONObject starts = item.getJSONObject("firstByJuz");
+            Map<Integer, Integer> byJuz = new HashMap<>();
+            for (var keys = starts.keys(); keys.hasNext();) {
+                String key = keys.next();
+                byJuz.put(Integer.parseInt(key), starts.getInt(key));
+            }
+            surahs.add(new Surah(item.getInt("number"), item.getString("transliteration"), item.getString("arabicName"),
+                    item.getString("revelation"), item.getInt("ayahCount"), byJuz));
+        }
+        entries = catalog.getJSONArray("reciters");
+        for (int i = 0; i < entries.length(); i++) {
+            JSONObject item = entries.getJSONObject(i);
+            reciters.add(new Reciter(item.getString("name"), item.getString("id"), item.getInt("bitrate"),
+                    item.getString("everyAyahFolder")));
+        }
+        languages = new JSONArray(asset("languages.json"));
+    }
+
+    private String asset(String file) throws IOException {
+        try (InputStream input = assets.open(file)) { return read(input); }
+    }
+
+    private static String read(InputStream input) throws IOException {
+        ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+        byte[] bytes = new byte[8192];
+        for (int size; (size = input.read(bytes)) != -1;) buffer.write(bytes, 0, size);
+        return new String(buffer.toByteArray(), StandardCharsets.UTF_8);
+    }
+
+    synchronized List<Verse> verses(int surah) throws IOException, JSONException {
+        List<Verse> cached = local.get(surah);
+        if (cached != null) return cached;
+        JSONArray data = new JSONObject(asset("data/surahs/" + surah + ".json")).getJSONArray("ayahs");
+        ArrayList<Verse> verses = new ArrayList<>();
+        int offset = 0;
+        for (int i = 0; i < surah - 1; i++) offset += surahs.get(i).count;
+        for (int i = 0; i < data.length(); i++) {
+            JSONObject row = data.getJSONObject(i);
+            if (row.getInt("n") != i + 1 || row.getInt("g") != offset + i + 1) {
+                throw new JSONException("Invalid canonical verse reference");
+            }
+            verses.add(new Verse(surah, i + 1, offset + i + 1, row.getInt("j"), row.getInt("p"), row.getString("ar")));
+        }
+        if (verses.size() != surahs.get(surah - 1).count) throw new JSONException("Incomplete surah");
+        local.put(surah, verses);
+        return verses;
+    }
+
+    Map<Integer, String> translations(int surah) throws Exception {
+        Map<Integer, String> cached = translations.get(surah);
+        if (cached != null) return cached;
+        List<Verse> canonical = verses(surah);
+        HttpURLConnection connection = (HttpURLConnection) new URL(
+                "https://api.alquran.cloud/v1/surah/" + surah + "/en.pickthall").openConnection();
+        connection.setConnectTimeout(5000);
+        connection.setReadTimeout(5000);
+        try (InputStream body = connection.getInputStream()) {
+            Map<Integer, String> text = parsePickthall(
+                    new JSONObject(read(body)).getJSONObject("data"), surah, canonical);
+            if (text.size() == canonical.size()) translations.put(surah, text);
+            return text;
+        } finally {
+            connection.disconnect();
+        }
+    }
+
+    static Map<Integer, String> parsePickthall(JSONObject edition, int surah, List<Verse> canonical)
+            throws JSONException {
+        if (edition.getInt("number") != surah ||
+                !"en.pickthall".equals(edition.getJSONObject("edition").getString("identifier"))) {
+            throw new JSONException("Unexpected translation edition");
+        }
+        Map<Integer, String> text = new HashMap<>();
+        Set<Integer> seen = new HashSet<>();
+        JSONArray rows = edition.getJSONArray("ayahs");
+        for (int i = 0; i < rows.length(); i++) {
+            JSONObject row = rows.optJSONObject(i);
+            if (row == null) continue;
+            int number = row.optInt("numberInSurah");
+            if (!seen.add(number)) {
+                text.remove(number);
+                continue;
+            }
+            Object value = row.opt("text");
+            if (number > 0 && number <= canonical.size()
+                    && row.optInt("number") == canonical.get(number - 1).global()
+                    && value instanceof String original && !original.trim().isEmpty()) {
+                text.put(number, original);
+            }
+        }
+        return text;
+    }
+
+    static String normalizeArabic(String text, boolean expand) {
+        String value = Normalizer.normalize(text, Normalizer.Form.NFKC).replace("ٰ", expand ? "ا" : "");
+        value = MARKS.matcher(value).replaceAll("").replaceAll("[أإآٱ]", "ا").replace('ى', 'ي');
+        return SPACES.matcher(NON_ARABIC.matcher(value).replaceAll(" ").trim()).replaceAll(" ");
+    }
+
+    Match search(String text) throws IOException, JSONException {
+        String query = normalizeArabic(text, true);
+        String[] words = query.split(" ");
+        if (words.length < 2 || query.replace(" ", "").length() < 5) return new Match(java.util.Collections.emptyList(), false);
+        List<Verse> exact = new ArrayList<>();
+        List<Verse> similar = new ArrayList<>();
+        for (Surah surah : surahs) {
+            if (Thread.currentThread().isInterrupted()) throw new java.io.InterruptedIOException();
+            List<Verse> verses = verses(surah.number);
+            for (int i = 0; i < verses.size(); i++) {
+                Verse current = verses.get(i);
+                Verse next = i + 1 < verses.size() ? verses.get(i + 1) : null;
+                boolean found = false, possible = false;
+                for (boolean expand : new boolean[] {true, false}) {
+                    String phrase = normalizeArabic(current.arabic, expand);
+                    String first = " " + phrase + " ";
+                    String second = next == null ? " " : " " + normalizeArabic(next.arabic, expand) + " ";
+                    String needle = " " + query + " ";
+                    found |= first.contains(needle) || (!second.contains(needle)
+                            && (first + second.substring(1)).contains(needle));
+                    if (words.length >= 3) possible |= near(phrase.split(" "), words);
+                }
+                if (found) exact.add(current);
+                else if (possible) similar.add(current);
+            }
+        }
+        return exact.isEmpty() ? new Match(similar, !similar.isEmpty()) : new Match(exact, false);
+    }
+
+    private static boolean near(String[] candidate, String[] query) {
+        for (int start = 0; start + query.length <= candidate.length; start++) {
+            int differences = 0;
+            for (int i = 0; i < query.length; i++) {
+                if (candidate[start + i].equals(query[i])) continue;
+                if (!oneLetterApart(candidate[start + i], query[i]) || ++differences > 1) {
+                    differences = 2;
+                    break;
+                }
+            }
+            if (differences == 1) return true;
+        }
+        return false;
+    }
+
+    private static boolean oneLetterApart(String first, String second) {
+        String shorter = first.length() <= second.length() ? first : second;
+        String longer = first.length() <= second.length() ? second : first;
+        if (shorter.length() < 3 || longer.length() - shorter.length() > 1) return false;
+        int i = 0;
+        while (i < shorter.length() && shorter.charAt(i) == longer.charAt(i)) i++;
+        int skip = shorter.length() == longer.length() ? 1 : 0;
+        return shorter.substring(i + skip).equals(longer.substring(i + 1));
+    }
+}

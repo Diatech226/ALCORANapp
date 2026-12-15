@@ -1,0 +1,47 @@
+package com.diatech226.alcoranapp;
+
+import org.junit.Before;
+import org.junit.Test;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import static org.junit.Assert.*;
+
+public class QuranRepositoryTest {
+    private QuranRepository repository;
+
+    @Before public void loadAssets() throws Exception {
+        repository = new QuranRepository(name -> Files.newInputStream(Path.of("src/main/assets", name)));
+    }
+
+    @Test public void canonicalReferencesAndAudio() throws Exception {
+        assertEquals(114, repository.surahs.size());
+        int global = 0;
+        for (int s = 1; s <= 114; s++) {
+            assertEquals(s, repository.surahs.get(s - 1).number());
+            for (var verse : repository.verses(s)) {
+                assertEquals(++global, verse.global());
+                assertFalse(verse.arabic().isBlank());
+            }
+        }
+        assertEquals(6236, global);
+        var reciter = repository.reciters.get(0);
+        var verse = repository.verses(2).get(0);
+        assertTrue(reciter.url(verse, false).endsWith("/8.mp3"));
+        assertTrue(reciter.url(verse, true).endsWith("/002001.mp3"));
+    }
+
+    @Test public void exactAndAdjacentVerses() throws Exception {
+        var first = repository.verses(1);
+        assertTrue(repository.search("إهدنا الصراط المستقيم ٦").verses().contains(first.get(5)));
+        assertTrue(repository.search("مالك يوم الدين اياك نعبد").verses().contains(first.get(3)));
+        assertTrue(repository.search("الحمد لله رب العالمين").verses().size() > 1);
+        assertTrue(repository.search("الله").verses().isEmpty());
+    }
+
+    @Test public void approximateSearchRequiresContext() throws Exception {
+        var result = repository.search("الحمد لله رب العالمن");
+        assertTrue(result.approximate());
+        assertTrue(result.verses().contains(repository.verses(1).get(1)));
+        assertTrue(repository.search("رب العالمن").verses().isEmpty());
+    }
+}
