@@ -18,6 +18,11 @@ android {
         debug { applicationIdSuffix '.native' }
     }
 
+    // Tesseract4Android 4.9.0 already strips these libraries for all four ABIs.
+    packaging.jniLibs.keepDebugSymbols += [
+        '**/libjpeg.so', '**/libleptonica.so', '**/libpngx.so', '**/libtesseract.so'
+    ]
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17

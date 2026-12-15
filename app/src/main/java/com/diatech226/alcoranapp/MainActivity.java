@@ -4,7 +4,6 @@ import android.Manifest;
 import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
-import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
@@ -14,7 +13,6 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.provider.MediaStore;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -30,7 +28,11 @@ import android.widget.TextView;
 import android.widget.Toast;
 import androidx.activity.ComponentActivity;
 import androidx.activity.OnBackPressedCallback;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.core.content.FileProvider;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -47,7 +49,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 public final class MainActivity extends ComponentActivity {
-    private static final int CAMERA_PERMISSION = 41, TAKE_PHOTO = 42, PICK_PHOTO = 43;
     private static final String PICKTHALL = "Mohammed Marmaduke William Pickthall";
     private static final String BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ";
     private final ExecutorService network = Executors.newFixedThreadPool(2);
@@ -89,6 +90,21 @@ public final class MainActivity extends ComponentActivity {
     private boolean launchCameraAfterGrant;
     private boolean rootAfterRestore;
 
+    private final ActivityResultLauncher<String> cameraPermission = registerForActivityResult(
+            new ActivityResultContracts.RequestPermission(), this::onCameraPermission);
+    private final ActivityResultLauncher<Uri> capture = registerForActivityResult(
+            new ActivityResultContracts.TakePicture(), success -> {
+                File photo = cameraFile;
+                cameraFile = null;
+                if (photo == null) return;
+                if (success && scanner != null && scanner.isShowing()) scan(Uri.fromFile(photo), "", photo);
+                else photo.delete();
+            });
+    private final ActivityResultLauncher<String[]> pickImage = registerForActivityResult(
+            new ActivityResultContracts.OpenDocument(), uri -> {
+                if (uri != null && scanner != null && scanner.isShowing()) scan(uri, "");
+            });
+
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
@@ -122,6 +138,7 @@ public final class MainActivity extends ComponentActivity {
             surah = state.getInt("surah", 1);
             currentVerse = state.getInt("verse", 1);
             screen = state.getString("screen", "index");
+            launchCameraAfterGrant = state.getBoolean("launchCameraAfterGrant");
             String image = state.getString("cameraFile");
             if (image != null) cameraFile = new File(image);
             if (state.getBoolean("scanner")) rootAfterRestore = true;
@@ -140,6 +157,7 @@ public final class MainActivity extends ComponentActivity {
         state.putString("screen", screen);
         state.putInt("surah", surah);
         state.putInt("verse", currentVerse);
+        state.putBoolean("launchCameraAfterGrant", launchCameraAfterGrant);
         state.putBoolean("scanner", scanner != null && scanner.isShowing());
         if (cameraFile != null) state.putString("cameraFile", cameraFile.getAbsolutePath());
         super.onSaveInstanceState(state);
@@ -195,10 +213,11 @@ public final class MainActivity extends ComponentActivity {
         root.setBackgroundColor(bg);
         root.setLayoutDirection("ar".equals(language) ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         root.setPadding(dp(12), dp(8), dp(12), dp(8));
-        root.setOnApplyWindowInsetsListener((view, insets) -> {
-            view.setPadding(insets.getSystemWindowInsetLeft() + dp(12), insets.getSystemWindowInsetTop() + dp(8),
-                    insets.getSystemWindowInsetRight() + dp(12), insets.getSystemWindowInsetBottom() + dp(8));
-            return insets.consumeSystemWindowInsets();
+        ViewCompat.setOnApplyWindowInsetsListener(root, (view, insets) -> {
+            var safe = insets.getInsets(WindowInsetsCompat.Type.systemBars()
+                    | WindowInsetsCompat.Type.displayCutout() | WindowInsetsCompat.Type.ime());
+            view.setPadding(safe.left + dp(12), safe.top + dp(8), safe.right + dp(12), safe.bottom + dp(8));
+            return insets;
         });
         setContentView(root);
         root.requestApplyInsets();
@@ -512,12 +531,10 @@ public final class MainActivity extends ComponentActivity {
         LinearLayout actions = new LinearLayout(this);
         compact(actions, local("Take photo", "التقاط صورة", "Ƴettu natal"), () -> {
             if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) takePhoto();
-            else { launchCameraAfterGrant = true; requestPermissions(new String[] {Manifest.permission.CAMERA}, CAMERA_PERMISSION); }
+            else { launchCameraAfterGrant = true; cameraPermission.launch(Manifest.permission.CAMERA); }
         });
         compact(actions, local("Import photo", "استيراد صورة", "Suɓo natal"), () -> {
-            Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*")
-                    .addCategory(Intent.CATEGORY_OPENABLE);
-            try { startActivityForResult(picker, PICK_PHOTO); }
+            try { pickImage.launch(new String[] {"image/*"}); }
             catch (RuntimeException unavailable) { scannerStatus.setText(scannerFailure()); }
         });
         layout.addView(actions);
@@ -533,14 +550,13 @@ public final class MainActivity extends ComponentActivity {
         scanner.show();
         if (askPermission && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
             launchCameraAfterGrant = false;
-            requestPermissions(new String[] {Manifest.permission.CAMERA}, CAMERA_PERMISSION);
+            cameraPermission.launch(Manifest.permission.CAMERA);
         }
     }
 
-    @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
-        super.onRequestPermissionsResult(code, permissions, results);
-        if (code != CAMERA_PERMISSION || scanner == null || !scanner.isShowing()) return;
-        if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
+    private void onCameraPermission(boolean granted) {
+        if (scanner == null || !scanner.isShowing()) return;
+        if (granted) {
             if (launchCameraAfterGrant) takePhoto();
         } else scannerStatus.setText(local("Camera access unavailable. You can import a photo.",
                 "تعذر الوصول إلى الكاميرا. يمكنك استيراد صورة.", "Kamera heɓotaako. Aɗa waawi suɓaade natal."));
@@ -553,25 +569,12 @@ public final class MainActivity extends ComponentActivity {
             if (!directory.isDirectory() && !directory.mkdirs()) throw new IOException("Camera directory");
             cameraFile = File.createTempFile("passage-", ".jpg", directory);
             Uri uri = FileProvider.getUriForFile(this, getPackageName() + ".photos", cameraFile);
-            Intent camera = new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, uri)
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-            camera.setClipData(ClipData.newRawUri("passage", uri));
-            startActivityForResult(camera, TAKE_PHOTO);
+            capture.launch(uri);
         } catch (IOException | RuntimeException error) {
             if (cameraFile != null) cameraFile.delete();
             cameraFile = null;
             scannerStatus.setText(scannerFailure());
         }
-    }
-
-    @Override protected void onActivityResult(int code, int result, Intent data) {
-        super.onActivityResult(code, result, data);
-        if (code != TAKE_PHOTO && code != PICK_PHOTO) return;
-        File photo = code == TAKE_PHOTO ? cameraFile : null;
-        if (code == TAKE_PHOTO) cameraFile = null;
-        Uri uri = code == TAKE_PHOTO ? (photo == null ? null : Uri.fromFile(photo)) : (data == null ? null : data.getData());
-        if (result == RESULT_OK && uri != null && scanner != null && scanner.isShowing()) scan(uri, "", photo);
-        else if (photo != null) photo.delete();
     }
 
     private void stopScan() {
