@@ -31,6 +31,7 @@ import android.widget.Toast;
 import androidx.activity.ComponentActivity;
 import androidx.activity.OnBackPressedCallback;
 import androidx.core.content.FileProvider;
+import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import org.json.JSONObject;
@@ -643,7 +644,7 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void refreshPlayer() {
-        if (adapter != null) adapter.notifyDataSetChanged();
+        if (adapter != null) adapter.highlight(player.playing() ? player.verse() : null);
         if (playerBar == null) return;
         playerBar.removeAllViews();
         QuranRepository.Verse track = player.verse();
@@ -762,7 +763,36 @@ public final class MainActivity extends ComponentActivity {
 
     private final class RowAdapter extends RecyclerView.Adapter<RowHolder> {
         private List<Row> rows = Collections.emptyList();
-        void set(List<Row> next) { rows = next; notifyDataSetChanged(); }
+        private QuranRepository.Verse highlighted;
+
+        void highlight(QuranRepository.Verse next) {
+            if (java.util.Objects.equals(highlighted, next)) return;
+            QuranRepository.Verse previous = highlighted;
+            highlighted = next;
+            for (int i = 0; i < rows.size(); i++) {
+                QuranRepository.Verse verse = rows.get(i).verse();
+                if (verse != null && (verse.equals(previous) || verse.equals(next))) notifyItemChanged(i);
+            }
+        }
+
+        void set(List<Row> next) {
+            List<Row> old = rows;
+            DiffUtil.DiffResult changes = DiffUtil.calculateDiff(new DiffUtil.Callback() {
+                @Override public int getOldListSize() { return old.size(); }
+                @Override public int getNewListSize() { return next.size(); }
+                @Override public boolean areItemsTheSame(int i, int j) {
+                    return old.get(i).title().equals(next.get(j).title());
+                }
+                @Override public boolean areContentsTheSame(int i, int j) {
+                    Row before = old.get(i), after = next.get(j);
+                    // Index actions may point to a different first verse after a juz change.
+                    return before.verse() != null && before.verse().equals(after.verse())
+                            && before.subtitle().equals(after.subtitle());
+                }
+            }, false);
+            rows = next;
+            changes.dispatchUpdatesTo(this);
+        }
         @Override public int getItemCount() { return rows.size(); }
         @Override public RowHolder onCreateViewHolder(ViewGroup parent, int type) { return new RowHolder(); }
         @Override public void onBindViewHolder(RowHolder holder, int position) {
@@ -779,7 +809,7 @@ public final class MainActivity extends ComponentActivity {
             holder.subtitle.setVisibility(row.subtitle().isEmpty() ? View.GONE : View.VISIBLE);
             holder.arabic.setTypeface(font("arabic-font"));
             holder.subtitle.setTypeface(font("latin-font"));
-            boolean active = row.verse() != null && row.verse().equals(player.verse()) && player.playing();
+            boolean active = row.verse() != null && row.verse().equals(highlighted);
             holder.card.setBackgroundColor(active ? Color.parseColor(prefs.getBoolean("dark", false) ? "#244634" : "#D9F1E2") : panel);
             holder.card.setOnClickListener(row.action() == null ? null : view -> row.action().run());
             holder.card.setOnLongClickListener(row.verse() == null ? null : view -> { verseActions(row.verse()); return true; });

@@ -3,7 +3,7 @@ plugins {
 }
 
 android {
-    namespace 'com.diatech226.alcoranapp'
+    namespace = 'com.diatech226.alcoranapp'
     compileSdk 36
 
     defaultConfig {
