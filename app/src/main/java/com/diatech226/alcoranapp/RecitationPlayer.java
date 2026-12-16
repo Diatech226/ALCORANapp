@@ -42,6 +42,13 @@ public final class RecitationPlayer extends androidx.lifecycle.ViewModel {
     }
 
     QuranRepository.Verse verse() { return verse; }
+    // During prepareAsync the playback request can be active before sound starts.
+    boolean playbackRequested() { return playWhenReady; }
+
+    void changeReciter(QuranRepository.Reciter next) {
+        if (verse != null) select(verse, next, playWhenReady);
+    }
+
     boolean playing() { return prepared && player != null && player.isPlaying(); }
 
     int progress() {

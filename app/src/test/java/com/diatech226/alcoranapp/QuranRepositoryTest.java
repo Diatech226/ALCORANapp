@@ -44,4 +44,22 @@ public class QuranRepositoryTest {
         assertTrue(result.verses().contains(repository.verses(1).get(1)));
         assertTrue(repository.search("رب العالمن").verses().isEmpty());
     }
+
+    @Test public void mixedDaggerAlifSpellingsAcrossVerses() throws Exception {
+        assertPassage("الرحمن الرحيم مالك يوم الدين", 3);
+        assertPassage("الحمد لله رب العالمين الرحمن الرحيم", 2);
+        assertPassage("الرحمن الرحيم مالك يوم الدين إياك نعبد", 3);
+    }
+
+    private void assertPassage(String query, int verse) throws Exception {
+        var result = repository.search(query);
+        assertFalse(result.approximate());
+        assertEquals(java.util.List.of(repository.verses(1).get(verse - 1)), result.verses());
+    }
+
+    @Test public void neverCrossesSurahBoundaries() throws Exception {
+        String last = repository.verses(1).get(6).arabic();
+        String first = repository.verses(2).get(0).arabic();
+        assertTrue(repository.search(last + " " + first).verses().isEmpty());
+    }
 }

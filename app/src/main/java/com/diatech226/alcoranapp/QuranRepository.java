@@ -155,41 +155,44 @@ final class QuranRepository {
         List<Verse> similar = new ArrayList<>();
         for (Surah surah : surahs) {
             if (Thread.currentThread().isInterrupted()) throw new java.io.InterruptedIOException();
-            List<Verse> verses = verses(surah.number);
-            for (int i = 0; i < verses.size(); i++) {
-                Verse current = verses.get(i);
-                Verse next = i + 1 < verses.size() ? verses.get(i + 1) : null;
-                boolean found = false, possible = false;
-                for (boolean expand : new boolean[] {true, false}) {
-                    String phrase = normalizeArabic(current.arabic, expand);
-                    String first = " " + phrase + " ";
-                    String second = next == null ? " " : " " + normalizeArabic(next.arabic, expand) + " ";
-                    String needle = " " + query + " ";
-                    found |= first.contains(needle) || (!second.contains(needle)
-                            && (first + second.substring(1)).contains(needle));
-                    if (words.length >= 3) possible |= near(phrase.split(" "), words);
+            // Match whole words across verse boundaries, always within one surah.
+            List<Token> tokens = new ArrayList<>();
+            for (Verse verse : verses(surah.number)) {
+                String[] full = normalizeArabic(verse.arabic, true).split(" ");
+                String[] shortForm = normalizeArabic(verse.arabic, false).split(" ");
+                if (full.length == shortForm.length) {
+                    for (int i = 0; i < full.length; i++) tokens.add(new Token(verse, full[i], shortForm[i]));
+                } else {
+                    // A standalone diacritic can disappear from the shortened form.
+                    for (String raw : verse.arabic.split("\\s+")) {
+                        String expanded = normalizeArabic(raw, true);
+                        if (!expanded.isEmpty()) tokens.add(new Token(verse, expanded, normalizeArabic(raw, false)));
+                    }
                 }
-                if (found) exact.add(current);
-                else if (possible) similar.add(current);
+            }
+            for (int start = 0; start + words.length <= tokens.size(); start++) {
+                Verse first = tokens.get(start).verse;
+                if (!exact.isEmpty() && exact.get(exact.size() - 1) == first) continue;
+                int differences = 0;
+                for (int i = 0; i < words.length; i++) {
+                    Token token = tokens.get(start + i);
+                    if (token.full.equals(words[i]) || token.shortForm.equals(words[i])) continue;
+                    if (words.length < 3 || differences != 0 || !exact.isEmpty()
+                            || !(oneLetterApart(token.full, words[i]) || oneLetterApart(token.shortForm, words[i]))) {
+                        differences = 2;
+                        break;
+                    }
+                    differences++;
+                }
+                if (differences == 0) exact.add(first);
+                else if (differences == 1 && (similar.isEmpty() || similar.get(similar.size() - 1) != first))
+                    similar.add(first);
             }
         }
         return exact.isEmpty() ? new Match(similar, !similar.isEmpty()) : new Match(exact, false);
     }
 
-    private static boolean near(String[] candidate, String[] query) {
-        for (int start = 0; start + query.length <= candidate.length; start++) {
-            int differences = 0;
-            for (int i = 0; i < query.length; i++) {
-                if (candidate[start + i].equals(query[i])) continue;
-                if (!oneLetterApart(candidate[start + i], query[i]) || ++differences > 1) {
-                    differences = 2;
-                    break;
-                }
-            }
-            if (differences == 1) return true;
-        }
-        return false;
-    }
+    private record Token(Verse verse, String full, String shortForm) {}
 
     private static boolean oneLetterApart(String first, String second) {
         String shorter = first.length() <= second.length() ? first : second;

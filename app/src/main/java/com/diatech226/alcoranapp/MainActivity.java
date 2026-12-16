@@ -78,7 +78,13 @@ public final class MainActivity extends ComponentActivity {
     private String search = "";
     private int juz, revelation;
     private boolean notesOnly;
+    private AlertDialog noteDialog;
+    private EditText noteDraft;
+    private String noteKey;
     private AlertDialog scanner;
+    private String lastSearch;
+    private int resultPage;
+    private static final int PAGE_SIZE = 12;
     private EditText scannerText;
     private TextView scannerStatus;
     private LinearLayout scannerResults;
@@ -150,7 +156,14 @@ public final class MainActivity extends ComponentActivity {
             if ("reader".equals(screen)) openSurah(surah, currentVerse);
             else if ("bookmarks".equals(screen)) showBookmarks();
             else showIndex();
-            if (rootAfterRestore) showScanner(false);
+            if (rootAfterRestore) {
+                showScanner(false);
+                scannerText.setText(state.getString("scannerText", ""));
+                String query = state.getString("lastSearch");
+                if (query != null) scan(null, query, null, state.getInt("page", 0));
+            } else if (state != null && state.containsKey("noteKey")) {
+                editNote(state.getString("noteKey"), state.getString("noteDraft"));
+            }
         }
         player.attach(playbackListener);
     }
@@ -160,7 +173,16 @@ public final class MainActivity extends ComponentActivity {
         state.putInt("surah", surah);
         state.putInt("verse", currentVerse);
         state.putBoolean("launchCameraAfterGrant", launchCameraAfterGrant);
-        state.putBoolean("scanner", scanner != null && scanner.isShowing());
+        if (scanner != null && scanner.isShowing()) {
+            state.putBoolean("scanner", true);
+            state.putString("scannerText", scannerText.getText().toString());
+            state.putString("lastSearch", lastSearch);
+            state.putInt("page", resultPage);
+        }
+        if (noteDialog != null && noteDialog.isShowing()) {
+            state.putString("noteKey", noteKey);
+            state.putString("noteDraft", noteDraft.getText().toString());
+        }
         if (cameraFile != null) state.putString("cameraFile", cameraFile.getAbsolutePath());
         super.onSaveInstanceState(state);
     }
@@ -467,8 +489,14 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void editNote(String key) {
-        EditText note = field(t("personalNote", "Personal note"), entry(key).note());
-        dialogBuilder().setTitle(t("personalNote", "Personal note")).setView(note)
+        editNote(key, entry(key).note());
+    }
+
+    private void editNote(String key, String draft) {
+        noteKey = key;
+        noteDraft = field(t("personalNote", "Personal note"), draft);
+        EditText note = noteDraft;
+        noteDialog = dialogBuilder().setTitle(t("personalNote", "Personal note")).setView(note)
                 .setNegativeButton(t("cancel", "Cancel"), null)
                 .setPositiveButton(t("saveNote", "Save note"), (dialog, which) -> {
                     storeEntry(key, entry(key).edit(note.getText().toString()));
@@ -569,7 +597,7 @@ public final class MainActivity extends ComponentActivity {
             int previous = prefs.getInt("reciter", 0);
             if (index == previous) return;
             prefs.edit().putInt("reciter", index).apply();
-            if (player.verse() != null) player.select(player.verse(), quran.reciters.get(index), player.playing());
+            player.changeReciter(quran.reciters.get(index));
         });
         dialogBuilder().setTitle(t("readingSettings", "Reading settings")).setView(content.scroll)
                 .setPositiveButton(android.R.string.ok, (dialog, which) -> {})
@@ -585,6 +613,7 @@ public final class MainActivity extends ComponentActivity {
         ScrollViewContainer content = new ScrollViewContainer();
         LinearLayout layout = content.body;
         layout.setPadding(dp(16), dp(8), dp(16), dp(8));
+        lastSearch = null;
         scannerStatus = label("", 15);
         scannerText = field(local("Arabic text to search", "النص العربي للبحث", "Binndi Arabre ngam yiylorde"), "");
         scannerText.setTextDirection(View.TEXT_DIRECTION_RTL);
@@ -650,7 +679,13 @@ public final class MainActivity extends ComponentActivity {
     private void scan(Uri image, String text) { scan(image, text, null); }
 
     private void scan(Uri image, String text, File temporaryImage) {
+        scan(image, text, temporaryImage, 0);
+    }
+
+    private void scan(Uri image, String text, File temporaryImage, int page) {
         stopScan();
+        lastSearch = image == null ? text : null;
+        resultPage = page;
         int generation = scanGeneration;
         scannerResults.removeAllViews();
         scannerStatus.setText(local("Searching…", "جارٍ البحث…", "Ina yiyla…"));
@@ -663,17 +698,12 @@ public final class MainActivity extends ComponentActivity {
                 QuranRepository.Match result = quran.search(recognized);
                 runOnUiThread(() -> {
                     if (generation != scanGeneration || scanner == null || !scanner.isShowing()) return;
-                    scannerText.setText(recognized);
+                    lastSearch = recognized;
+                    if (image != null) scannerText.setText(recognized);
                     scannerStatus.setText(result.verses().isEmpty()
                             ? local("No match. Try more words or correct the text.", "لا توجد نتيجة. جرّب كلمات إضافية أو صحح النص.", "Alaa aaya nannduɗo.")
                             : result.approximate() ? local("Possible matches. Check the Arabic.", "نتائج محتملة. تحقّق من النص العربي.", "Ƴeewto binndi Arabre hade suɓaade.") : "");
-                    for (QuranRepository.Verse verse : result.verses()) {
-                        String title = quran.surahs.get(verse.surah() - 1).name() + " · " + reference(verse);
-                        scannerResults.addView(button(title + "\n" + verse.arabic(), () -> {
-                            scanner.dismiss();
-                            openSurah(verse.surah(), verse.number());
-                        }));
-                    }
+                    showMatches(result.verses(), page);
                 });
             } catch (Exception error) {
                 runOnUiThread(() -> {
@@ -683,6 +713,29 @@ public final class MainActivity extends ComponentActivity {
                 if (temporaryImage != null) temporaryImage.delete();
             }
         });
+    }
+
+    private void showMatches(List<QuranRepository.Verse> matches, int page) {
+        scannerResults.removeAllViews();
+        resultPage = Math.max(0, Math.min(page, (matches.size() - 1) / PAGE_SIZE));
+        int start = resultPage * PAGE_SIZE;
+        int end = Math.min(start + PAGE_SIZE, matches.size());
+        if (matches.size() > PAGE_SIZE) {
+            LinearLayout nav = new LinearLayout(this);
+            if (start > 0) compact(nav, "‹", local("Previous", "السابق", "Ɓennundu"),
+                    () -> showMatches(matches, resultPage - 1));
+            nav.addView(label((start + 1) + "–" + end + " / " + matches.size(), 15));
+            if (end < matches.size()) compact(nav, "›", local("Next", "التالي", "Dewndu"),
+                    () -> showMatches(matches, resultPage + 1));
+            scannerResults.addView(nav);
+        }
+        for (QuranRepository.Verse verse : matches.subList(start, end)) {
+            String title = quran.surahs.get(verse.surah() - 1).name() + " · " + reference(verse);
+            scannerResults.addView(button(title + "\n" + verse.arabic(), () -> {
+                scanner.dismiss();
+                openSurah(verse.surah(), verse.number());
+            }));
+        }
     }
 
     private String scannerFailure() {
@@ -717,8 +770,8 @@ public final class MainActivity extends ComponentActivity {
         updateAudioProgress.run();
         compact(playerBar, reference(track), () -> openSurah(track.surah(), track.number()));
         compact(playerBar, "⏮", t("previousVerse", "Previous verse"), () -> skip(-1, true));
-        compact(playerBar, player.playing() ? "⏸" : "▶",
-                player.playing() ? t("pauseAudio", "Pause") : t("playRecitation", "Play recitation"), player::toggle);
+        compact(playerBar, player.playbackRequested() ? "⏸" : "▶",
+                player.playbackRequested() ? t("pauseAudio", "Pause") : t("playRecitation", "Play recitation"), player::toggle);
         compact(playerBar, "⏭", t("nextVerse", "Next verse"), () -> skip(1, true));
         compact(playerBar, "×", t("closePlayer", "Close audio player"), player::close);
     }
@@ -912,6 +965,8 @@ public final class MainActivity extends ComponentActivity {
     }
 
     @Override protected void onDestroy() {
+        if (noteDialog != null) noteDialog.dismiss();
+        if (scanner != null) scanner.dismiss();
         if (player != null) player.detach();
         handler.removeCallbacks(updateAudioProgress);
         stopScan();
