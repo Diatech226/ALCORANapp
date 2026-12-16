@@ -62,4 +62,30 @@ public class QuranRepositoryTest {
         String first = repository.verses(2).get(0).arabic();
         assertTrue(repository.search(last + " " + first).verses().isEmpty());
     }
+
+    @Test public void modernAndUthmaniSpellingsFindSameOriginalVerse() throws Exception {
+        var verse = repository.verses(2).get(42);
+        String original = verse.arabic();
+        for (String text : java.util.List.of("وأقيموا الصلاة", "وأقيموا الصلاة وآتوا الزكاة",
+                "وأقيموا الصلوة وءاتوا الزكوة", original)) {
+            var result = repository.search(text);
+            assertFalse(text, result.approximate());
+            assertTrue(text, result.verses().contains(verse));
+        }
+        assertEquals(original, repository.verses(2).get(42).arabic());
+    }
+
+    @Test public void handlesArabicAndPersianDigits() {
+        assertEquals("112", QuranRepository.normalizeDigits("١١٢"));
+        assertEquals("114", QuranRepository.normalizeDigits("۱۱۴"));
+        assertEquals("الفاتحة", QuranRepository.normalizeDigits("الفاتحة"));
+    }
+
+    @Test public void dictationUsesFirstArabicTranscriptAndHandlesMissingResults() throws Exception {
+        assertEquals("", QuranRepository.arabicTranscript(null));
+        assertEquals("", QuranRepository.arabicTranscript(java.util.List.of("123", "hello")));
+        var text = QuranRepository.arabicTranscript(java.util.List.of("", "  قل هو الله أحد  ", "نص آخر"));
+        assertEquals("قل هو الله أحد", text);
+        assertTrue(repository.search(text).verses().contains(repository.verses(112).get(0)));
+    }
 }

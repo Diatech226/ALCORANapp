@@ -9,12 +9,23 @@ ALCORANapp est un lecteur du Coran développé en Java pour Android 7.0 (API 24)
 | Lecture du texte arabe, recherche par nom ou numéro de sourate, filtres par juz et lieu de révélation | Non |
 | Favoris, notes personnelles, position de lecture et préférences | Non |
 | Recherche de passages arabes par saisie, photo ou import d’image | Non |
+| Dictée en arabe avec le service vocal Android | Selon le service et les langues installées |
 | Traduction anglaise de Pickthall via Al Quran Cloud | Oui |
 | Récitation verset par verset via Islamic Network, avec EveryAyah en secours | Oui |
 
 L’interface est disponible en anglais, en arabe (de droite à gauche) et en fulfuldé. Le choix de la langue de l’interface est indépendant de la traduction des versets.
 
 Le scanner utilise Tesseract4Android sur l’appareil. Les images restent locales. Si l’accès à la caméra est refusé, on peut importer une image ou saisir le passage. Les correspondances approximatives sont signalées et doivent être vérifiées.
+
+## Rechercher un verset au microphone
+
+1. Dans l’index ou le lecteur, ouvrir la recherche 🎙 puis choisir **Speak in Arabic** ou **تحدّث بالعربية**. La récitation en cours se met en pause.
+2. Dicter quelques mots en arabe, par exemple **وأقيموا الصلاة وآتوا الزكاة**. La recherche démarre dès réception du texte. Parmi les résultats attendus figure Al-Baqara 2:43.
+3. Si nécessaire, modifier la transcription et relancer la recherche. Toucher un résultat pour ouvrir le verset.
+
+L’application transmet la demande de dictée au service vocal Android et reçoit du texte. Elle demande le traitement hors connexion, mais le service peut envoyer l’audio à ses serveurs selon sa configuration. Si la dictée est indisponible, utiliser la saisie ou une image. La caméra est demandée uniquement pour prendre une photo.
+
+La recherche accepte plusieurs graphies arabes sans modifier les versets affichés. L’index des sourates accepte les chiffres occidentaux, arabes et persans, par exemple **112**, **١١٢** et **۱۱۲**.
 
 ## Lire, annoter et écouter
 

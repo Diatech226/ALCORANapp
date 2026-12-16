@@ -141,10 +141,59 @@ final class QuranRepository {
         return text;
     }
 
+    static String arabicTranscript(List<String> options) {
+        if (options != null) {
+            for (String text : options) {
+                if (text != null && !normalizeArabic(text, true).isEmpty()) return text.trim();
+            }
+        }
+        return "";
+    }
+
+    static String normalizeDigits(String input) {
+        StringBuilder result = new StringBuilder(input.length());
+        for (char c : input.toCharArray()) {
+            int digit = Character.digit(c, 10);
+            result.append(digit < 0 ? c : (char) ('0' + digit));
+        }
+        return result.toString();
+    }
+
     static String normalizeArabic(String text, boolean expand) {
         String value = Normalizer.normalize(text, Normalizer.Form.NFKC).replace("ٰ", expand ? "ا" : "");
         value = MARKS.matcher(value).replaceAll("").replaceAll("[أإآٱ]", "ا").replace('ى', 'ي');
+        // Search keys only. Preserve the original Uthmani text for display and copying.
+        value = value.replace("ءا", "ا")
+                .replace("صلواة", "صلاة").replace("صلوة", "صلاة")
+                .replace("زكواة", "زكاة").replace("زكوة", "زكاة")
+                .replace("حيواة", "حياة").replace("حيوة", "حياة");
         return SPACES.matcher(NON_ARABIC.matcher(value).replaceAll(" ").trim()).replaceAll(" ");
+    }
+
+    // Build once per surah on the search worker. Never publish a partial index.
+    private final Map<Integer, List<Token>> index = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private List<Token> searchTokens(int number) throws IOException, JSONException {
+        List<Token> cached = index.get(number);
+        if (cached != null) return cached;
+        // Match whole words across verse boundaries, always within one surah.
+        List<Token> tokens = new ArrayList<>();
+        for (Verse verse : verses(number)) {
+            if (Thread.currentThread().isInterrupted()) throw new java.io.InterruptedIOException();
+            String[] full = normalizeArabic(verse.arabic, true).split(" ");
+            String[] shortForm = normalizeArabic(verse.arabic, false).split(" ");
+            if (full.length == shortForm.length) {
+                for (int i = 0; i < full.length; i++) tokens.add(new Token(verse, full[i], shortForm[i]));
+            } else {
+                // A standalone diacritic can disappear from the shortened form.
+                for (String raw : verse.arabic.split("\\s+")) {
+                    String expanded = normalizeArabic(raw, true);
+                    if (!expanded.isEmpty()) tokens.add(new Token(verse, expanded, normalizeArabic(raw, false)));
+                }
+            }
+        }
+        index.put(number, tokens);
+        return tokens;
     }
 
     Match search(String text) throws IOException, JSONException {
@@ -155,21 +204,7 @@ final class QuranRepository {
         List<Verse> similar = new ArrayList<>();
         for (Surah surah : surahs) {
             if (Thread.currentThread().isInterrupted()) throw new java.io.InterruptedIOException();
-            // Match whole words across verse boundaries, always within one surah.
-            List<Token> tokens = new ArrayList<>();
-            for (Verse verse : verses(surah.number)) {
-                String[] full = normalizeArabic(verse.arabic, true).split(" ");
-                String[] shortForm = normalizeArabic(verse.arabic, false).split(" ");
-                if (full.length == shortForm.length) {
-                    for (int i = 0; i < full.length; i++) tokens.add(new Token(verse, full[i], shortForm[i]));
-                } else {
-                    // A standalone diacritic can disappear from the shortened form.
-                    for (String raw : verse.arabic.split("\\s+")) {
-                        String expanded = normalizeArabic(raw, true);
-                        if (!expanded.isEmpty()) tokens.add(new Token(verse, expanded, normalizeArabic(raw, false)));
-                    }
-                }
-            }
+            List<Token> tokens = searchTokens(surah.number);
             for (int start = 0; start + words.length <= tokens.size(); start++) {
                 Verse first = tokens.get(start).verse;
                 if (!exact.isEmpty() && exact.get(exact.size() - 1) == first) continue;

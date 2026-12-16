@@ -2,7 +2,9 @@ package com.diatech226.alcoranapp;
 
 import android.Manifest;
 import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
 import android.content.ClipData;
+import android.content.Intent;
 import android.content.ClipboardManager;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
@@ -13,6 +15,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.speech.RecognizerIntent;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -93,7 +96,23 @@ public final class MainActivity extends ComponentActivity {
     private int scanGeneration;
     private File cameraFile;
     private File scanningPhoto;
-    private boolean launchCameraAfterGrant;
+    private final ActivityResultLauncher<Intent> dictation = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(), result -> {
+                if (scanner == null || !scanner.isShowing() || result.getResultCode() != RESULT_OK) return;
+                Intent data = result.getData();
+                List<String> options = data == null ? null :
+                        data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+                String text = QuranRepository.arabicTranscript(options);
+                if (text.isEmpty()) {
+                    scannerStatus.setText(local("No Arabic speech detected. Try again or type the passage.",
+                            "لم يتم التعرف على كلام عربي. حاول مجددًا أو اكتب المقطع.",
+                            "Alaa konngol Arabre heɓaa. Eto kadi walla winndu."));
+                    return;
+                }
+                scannerText.setText(text);
+                scannerText.setSelection(text.length());
+                scan(null, text);
+            });
     private boolean rootAfterRestore;
 
     private final ActivityResultLauncher<String> cameraPermission = registerForActivityResult(
@@ -145,7 +164,6 @@ public final class MainActivity extends ComponentActivity {
             surah = state.getInt("surah", 1);
             currentVerse = state.getInt("verse", 1);
             screen = state.getString("screen", "index");
-            launchCameraAfterGrant = state.getBoolean("launchCameraAfterGrant");
             String image = state.getString("cameraFile");
             if (image != null) cameraFile = new File(image);
             if (state.getBoolean("scanner")) rootAfterRestore = true;
@@ -157,7 +175,7 @@ public final class MainActivity extends ComponentActivity {
             else if ("bookmarks".equals(screen)) showBookmarks();
             else showIndex();
             if (rootAfterRestore) {
-                showScanner(false);
+                showScanner();
                 scannerText.setText(state.getString("scannerText", ""));
                 String query = state.getString("lastSearch");
                 if (query != null) scan(null, query, null, state.getInt("page", 0));
@@ -172,7 +190,6 @@ public final class MainActivity extends ComponentActivity {
         state.putString("screen", screen);
         state.putInt("surah", surah);
         state.putInt("verse", currentVerse);
-        state.putBoolean("launchCameraAfterGrant", launchCameraAfterGrant);
         if (scanner != null && scanner.isShowing()) {
             state.putBoolean("scanner", true);
             state.putString("scannerText", scannerText.getText().toString());
@@ -284,7 +301,7 @@ public final class MainActivity extends ComponentActivity {
         LinearLayout actions = new LinearLayout(this);
         compact(actions, t("continueReading", "Continue reading"), () ->
                 openSurah(prefs.getInt("surah", 1), prefs.getInt("verse", 1)));
-        compact(actions, local("Scan a passage", "مسح مقطع", "Ƴeewto taƴre"), () -> showScanner(true));
+        compact(actions, local("🎙 Find verse", "🎙 بحث عن آية", "🎙 Yiylo aaya"), this::showScanner);
         compact(actions, t("quickAccess", "Quick access"), this::quickAccess);
         controls.addView(actions);
         EditText query = field(t("searchPlaceholder", "Search by name or number"), search);
@@ -313,7 +330,7 @@ public final class MainActivity extends ComponentActivity {
 
     private void updateIndex() {
         if (!"index".equals(screen) || adapter == null) return;
-        String query = search.trim().toLowerCase(java.util.Locale.ROOT);
+        String query = QuranRepository.normalizeDigits(search.trim()).toLowerCase(java.util.Locale.ROOT);
         String plain = java.text.Normalizer.normalize(query, java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "");
         String arabic = QuranRepository.normalizeArabic(query, true);
         List<Row> rows = new ArrayList<>();
@@ -365,7 +382,7 @@ public final class MainActivity extends ComponentActivity {
         LinearLayout actions = new LinearLayout(this);
         compact(actions, t("listenSurah", "Listen to the surah"), () -> play(reading.get(0)));
         compact(actions, t("jumpToVerse", "Go to verse"), this::jump);
-        compact(actions, local("Scan", "مسح", "Ƴeewto"), () -> showScanner(true));
+        compact(actions, local("🎙 Search", "🎙 بحث", "🎙 Yiylo"), this::showScanner);
         controls.addView(actions);
         makeList();
         list.addOnScrollListener(new RecyclerView.OnScrollListener() {
@@ -608,7 +625,7 @@ public final class MainActivity extends ComponentActivity {
                 }).show();
     }
 
-    private void showScanner(boolean askPermission) {
+    private void showScanner() {
         if (scanner != null && scanner.isShowing()) return;
         ScrollViewContainer content = new ScrollViewContainer();
         LinearLayout layout = content.body;
@@ -620,12 +637,14 @@ public final class MainActivity extends ComponentActivity {
         LinearLayout actions = new LinearLayout(this);
         compact(actions, local("Take photo", "التقاط صورة", "Ƴettu natal"), () -> {
             if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) takePhoto();
-            else { launchCameraAfterGrant = true; cameraPermission.launch(Manifest.permission.CAMERA); }
+            else cameraPermission.launch(Manifest.permission.CAMERA);
         });
         compact(actions, local("Import photo", "استيراد صورة", "Suɓo natal"), () -> {
             try { pickImage.launch(new String[] {"image/*"}); }
             catch (RuntimeException unavailable) { scannerStatus.setText(scannerFailure()); }
         });
+        layout.addView(button(local("🎙 Speak in Arabic", "🎙 تحدّث بالعربية", "🎙 Haal e Arabre"),
+                this::startDictation));
         layout.addView(actions);
         layout.addView(scannerText);
         layout.addView(button(local("Find verse", "ابحث عن الآية", "Yiylo aaya"),
@@ -633,23 +652,35 @@ public final class MainActivity extends ComponentActivity {
         layout.addView(scannerStatus);
         scannerResults = column();
         layout.addView(scannerResults);
-        scanner = dialogBuilder().setTitle(local("Scan a Quran passage", "مسح مقطع من القرآن", "Ƴeewto taƴre Alkur’aana"))
+        scanner = dialogBuilder().setTitle(local("Find a verse", "البحث عن آية", "Yiylo aaya"))
                 .setView(content.scroll).setNegativeButton(local("Close", "إغلاق", "Uddu"), null).create();
         scanner.setOnDismissListener(dialog -> stopScan());
         scanner.show();
-        if (askPermission && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-            launchCameraAfterGrant = false;
-            cameraPermission.launch(Manifest.permission.CAMERA);
+    }
+
+    private void startDictation() {
+        Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-SA")
+                .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+                .putExtra(RecognizerIntent.EXTRA_PROMPT, local("Recite a few words in Arabic",
+                        "اقرأ بضع كلمات بالعربية", "Tar kelme seeɗa e Arabre"));
+        try {
+            if (player.playbackRequested()) player.pause();
+            dictation.launch(intent);
+        } catch (ActivityNotFoundException | SecurityException unavailable) {
+            scannerStatus.setText(local("Voice input unavailable. Type the passage or import a photo.",
+                    "الإدخال الصوتي غير متاح. اكتب المقطع أو استورد صورة.",
+                    "Daande heɓotaako. Winndu walla suɓo natal."));
         }
     }
 
     private void onCameraPermission(boolean granted) {
         if (scanner == null || !scanner.isShowing()) return;
         if (granted) {
-            if (launchCameraAfterGrant) takePhoto();
+            takePhoto();
         } else scannerStatus.setText(local("Camera access unavailable. You can import a photo.",
                 "تعذر الوصول إلى الكاميرا. يمكنك استيراد صورة.", "Kamera heɓotaako. Aɗa waawi suɓaade natal."));
-        launchCameraAfterGrant = false;
     }
 
     private void takePhoto() {
