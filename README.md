@@ -16,6 +16,13 @@ L’interface est disponible en anglais, en arabe (de droite à gauche) et en fu
 
 Le scanner utilise Tesseract4Android sur l’appareil. Les images restent locales. Si l’accès à la caméra est refusé, on peut importer une image ou saisir le passage. Les correspondances approximatives sont signalées et doivent être vérifiées.
 
+## Lire, annoter et écouter
+
+- **Reprendre la lecture** — Pendant le défilement manuel, l’application mémorise le premier verset visible. Pour choisir un verset précis, ouvrir son menu et enregistrer la position. La récitation actualise aussi la position quand la sourate en cours est affichée.
+- **Gérer les favoris et les notes** — Toucher un verset dans le lecteur ou faire un appui long dans la liste des favoris et notes. Une étoile ★ indique un favori. Retirer l’étoile conserve la note. Pour effacer la note, enregistrer un texte vide. Le verset disparaît de cette liste lorsqu’il ne contient plus de note et ne figure plus parmi les favoris.
+- **Copier un verset** — La copie inclut le texte arabe et sa référence. Si la traduction est activée, l’application cherche le texte anglais correspondant, y compris depuis les favoris. En cas d’indisponibilité, elle signale le problème et copie le texte arabe avec sa référence.
+- **Écouter une sourate** — Choisir l’un des cinq récitateurs dans les paramètres. Le lecteur conserve la récitation lors d’une rotation de l’écran. Si les deux sources audio échouent, le lecteur se ferme et un message apparaît.
+
 ## Ouvrir le projet dans Android Studio
 
 1. Cloner le dépôt et ouvrir le dossier contenant `settings.gradle`.
@@ -55,7 +62,32 @@ Depuis la racine, avec `JAVA_HOME` pointant vers le JDK 21 et le chemin du SDK c
 
 Pour installer l’APK sur un émulateur démarré ou un téléphone avec le débogage USB autorisé, lancer `./gradlew installDebug` ou `.\gradlew.bat installDebug` sous Windows.
 
-Les tests unitaires vérifient la numérotation des versets, les adresses audio, la recherche de passages et le traitement de la traduction. Sur appareil, vérifier aussi le défilement et le surlignage pendant la récitation, les filtres par juz, le refus de la caméra, la lecture hors connexion et la conservation des notes après redémarrage.
+## Vérifier les fonctionnalités
+
+Les [tests unitaires](app/src/test/java/com/diatech226/alcoranapp) couvrent les références des 6 236 versets, la construction des adresses audio, la recherche de passages, la validation des traductions, la conservation des notes et le format du texte copié.
+
+### Contrôles sur téléphone ou émulateur
+
+| Scénario | Résultat attendu |
+| --- | --- |
+| Faire défiler une sourate sans audio, puis reprendre la lecture depuis l’index | La lecture reprend au premier verset visible mémorisé. |
+| Annoter un favori, le retirer des favoris et redémarrer | La note reste accessible sans étoile. |
+| Activer la traduction et copier un favori d’une autre sourate | Le texte anglais disponible correspond à la référence copiée. |
+| Tourner l’écran pendant une récitation | Le son continue et le verset actif reste surligné dans le lecteur. |
+| Passer hors connexion et lancer une nouvelle récitation | Après l’échec des deux sources, un message apparaît. La lecture du texte arabe reste possible. |
+| Refuser l’accès à la caméra | L’import d’image et la saisie manuelle restent disponibles. |
+
+## Organisation du code
+
+Les cinq classes Java se trouvent dans [le module Android](app/src/main/java/com/diatech226/alcoranapp).
+
+| Classe | Rôle |
+| --- | --- |
+| `MainActivity` | Écrans, réglages, navigation et sauvegarde de la position |
+| `QuranRepository` | Chargement des sourates, recherche et vérification de la traduction |
+| `ReadingEntry` | Gestion des favoris et des notes, mise en forme du texte copié |
+| `RecitationPlayer` | Lecture audio avec MediaPlayer et conservation du lecteur via ViewModel |
+| `NativeOcr` | Préparation des images et reconnaissance du texte arabe |
 
 ## Données et mise à jour
 
