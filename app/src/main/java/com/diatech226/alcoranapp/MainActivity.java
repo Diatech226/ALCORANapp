@@ -122,7 +122,8 @@ public final class MainActivity extends ComponentActivity {
                     .setPositiveButton(android.R.string.ok, (dialog, which) -> finish()).show();
             return;
         }
-        player = new RecitationPlayer(new RecitationPlayer.Listener() {
+        player = new androidx.lifecycle.ViewModelProvider(this).get(RecitationPlayer.class);
+        RecitationPlayer.Listener playbackListener = new RecitationPlayer.Listener() {
             @Override public void changed() { refreshPlayer(); }
             @Override public void started(QuranRepository.Verse verse) {
                 if ("reader".equals(screen) && verse.surah() == surah) {
@@ -132,7 +133,7 @@ public final class MainActivity extends ComponentActivity {
             }
             @Override public void ended(QuranRepository.Verse verse) { skip(1, false); }
             @Override public void failed() { toast(t("audioUnavailable", "Unable to play the recitation.")); }
-        });
+        };
         language = prefs.getString("language", "");
         if (state != null) {
             surah = state.getInt("surah", 1);
@@ -151,6 +152,7 @@ public final class MainActivity extends ComponentActivity {
             else showIndex();
             if (rootAfterRestore) showScanner(false);
         }
+        player.attach(playbackListener);
     }
 
     @Override protected void onSaveInstanceState(Bundle state) {
@@ -344,6 +346,20 @@ public final class MainActivity extends ComponentActivity {
         compact(actions, local("Scan", "مسح", "Ƴeewto"), () -> showScanner(true));
         controls.addView(actions);
         makeList();
+        list.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            private boolean manual;
+            @Override public void onScrollStateChanged(RecyclerView view, int state) {
+                if (state == RecyclerView.SCROLL_STATE_DRAGGING) manual = true;
+                if (state == RecyclerView.SCROLL_STATE_IDLE) manual = false;
+            }
+            @Override public void onScrolled(RecyclerView view, int dx, int dy) {
+                if (!manual || dy == 0 || view != list || !"reader".equals(screen)) return;
+                var manager = (LinearLayoutManager) view.getLayoutManager();
+                int index = manager.findFirstVisibleItemPosition();
+                if (index >= 0 && index < reading.size() && currentVerse != index + 1)
+                    remember(number, index + 1);
+            }
+        });
         translations = Collections.emptyMap();
         translationLoading = showsTranslation();
         updateReader();
@@ -388,7 +404,7 @@ public final class MainActivity extends ComponentActivity {
 
     private void verseActions(QuranRepository.Verse verse) {
         String ref = reference(verse);
-        boolean saved = bookmarks.contains(ref);
+        boolean saved = entry(ref).marked();
         String[] options = {local("Listen to verse", "استمع إلى الآية", "Heɗo aaya") + " " + ref,
                 t("currentPosition", "Reading position"),
                 saved ? t("removeBookmark", "Remove bookmark") : t("addBookmark", "Add bookmark"),
@@ -398,27 +414,64 @@ public final class MainActivity extends ComponentActivity {
                 case 0 -> play(verse);
                 case 1 -> { remember(verse.surah(), verse.number()); toast(t("savedPositionLabel", "Saved position")); }
                 case 2 -> {
-                    if (saved) bookmarks.edit().remove(ref).apply();
-                    else bookmarks.edit().putString(ref, "").apply();
+                    storeEntry(ref, entry(ref).toggle());
                     if ("bookmarks".equals(screen)) showBookmarks();
                 }
                 case 3 -> editNote(ref);
-                case 4 -> {
-                    String translation = showsTranslation() ? translations.get(verse.number()) : null;
-                    String body = verse.arabic() + (translation == null || verse.surah() != surah ? ""
-                            : "\n\n" + translation + "\n— " + PICKTHALL) + "\n\n" + ref;
-                    getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText(ref, body));
-                }
+                case 4 -> copyVerse(verse);
             }
         }).show();
     }
 
+    private int copyRequest;
+
+    private void copyVerse(QuranRepository.Verse verse) {
+        int request = ++copyRequest;
+        if (!showsTranslation()) {
+            writeClipboard(verse, null);
+            return;
+        }
+        String cached = verse.surah() == surah ? translations.get(verse.number()) : null;
+        if (cached != null) {
+            writeClipboard(verse, cached);
+            return;
+        }
+        int generation = viewGeneration;
+        network.execute(() -> {
+            String text;
+            try { text = quran.translations(verse.surah()).get(verse.number()); }
+            catch (Exception unavailable) { text = null; }
+            String translation = text;
+            runOnUiThread(() -> {
+                if (isDestroyed() || isFinishing() || generation != viewGeneration || request != copyRequest) return;
+                if (translation == null) toast(t("editionUnavailable", "Translation unavailable."));
+                writeClipboard(verse, translation);
+            });
+        });
+    }
+
+    private void writeClipboard(QuranRepository.Verse verse, String translation) {
+        getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText(
+                reference(verse), ReadingEntry.clipboard(verse, translation, PICKTHALL)));
+    }
+
+    private ReadingEntry entry(String ref) {
+        boolean marked = bookmarks.contains(ref);
+        return new ReadingEntry(marked, bookmarks.getString(marked ? ref : ReadingEntry.noteKey(ref), ""));
+    }
+
+    private void storeEntry(String ref, ReadingEntry value) {
+        var editor = bookmarks.edit().remove(ref).remove(ReadingEntry.noteKey(ref));
+        if (value.keep()) editor.putString(value.key(ref), value.note());
+        editor.apply();
+    }
+
     private void editNote(String key) {
-        EditText note = field(t("personalNote", "Personal note"), bookmarks.getString(key, ""));
+        EditText note = field(t("personalNote", "Personal note"), entry(key).note());
         dialogBuilder().setTitle(t("personalNote", "Personal note")).setView(note)
                 .setNegativeButton(t("cancel", "Cancel"), null)
                 .setPositiveButton(t("saveNote", "Save note"), (dialog, which) -> {
-                    bookmarks.edit().putString(key, note.getText().toString()).apply();
+                    storeEntry(key, entry(key).edit(note.getText().toString()));
                     if ("bookmarks".equals(screen)) showBookmarks();
                 }).show();
     }
@@ -430,7 +483,7 @@ public final class MainActivity extends ComponentActivity {
         EditText query = field(t("searchBookmarksPlaceholder", "Search bookmarks"), "");
         controls.addView(query);
         Switch filter = new Switch(this);
-        filter.setText(local("Only bookmarks with notes", "العلامات التي تحتوي على ملاحظات", "Maandorɗe jogiiɗe binndanɗe"));
+        filter.setText(local("Only verses with notes", "الآيات التي تحتوي على ملاحظات", "Aayeeje jogiiɗe binndanɗe"));
         filter.setTextColor(ink);
         filter.setChecked(notesOnly);
         controls.addView(filter);
@@ -446,7 +499,8 @@ public final class MainActivity extends ComponentActivity {
     private void updateBookmarks(String query) {
         List<Row> rows = new ArrayList<>();
         String filter = query.trim().toLowerCase(java.util.Locale.ROOT);
-        ArrayList<String> keys = new ArrayList<>(bookmarks.getAll().keySet());
+        ArrayList<String> keys = new ArrayList<>();
+        for (String stored : bookmarks.getAll().keySet()) keys.add(ReadingEntry.reference(stored));
         Collections.sort(keys, (first, second) -> {
             int[] a = parseRef(first), b = parseRef(second);
             return Integer.compare(a[0] * 1000 + a[1], b[0] * 1000 + b[1]);
@@ -455,9 +509,9 @@ public final class MainActivity extends ComponentActivity {
             int[] ref = parseRef(key);
             try {
                 QuranRepository.Verse verse = quran.verses(ref[0]).get(ref[1] - 1);
-                String note = bookmarks.getString(key, "");
+                String note = entry(key).note();
                 if (notesOnly && note.trim().isEmpty()) continue;
-                String title = quran.surahs.get(ref[0] - 1).name() + " · " + key;
+                String title = (bookmarks.contains(key) ? "★ " : "") + quran.surahs.get(ref[0] - 1).name() + " · " + key;
                 if (!(title + " " + note + " " + verse.arabic()).toLowerCase(java.util.Locale.ROOT).contains(filter)) continue;
                 rows.add(new Row(title, verse.arabic(), note, () -> openSurah(ref[0], ref[1]), verse));
             } catch (Exception ignored) { /* Skip invalid saved references. */ }
@@ -471,6 +525,12 @@ public final class MainActivity extends ComponentActivity {
             String[] parts = key.split(":");
             return new int[] {Integer.parseInt(parts[0]), Integer.parseInt(parts[1])};
         } catch (RuntimeException invalid) { return new int[] {0, 0}; }
+    }
+
+    private String[] fontNames() {
+        return new String[] {local("System", "خط النظام", "Binndi yuɓɓo"),
+                local("Serif", "بزوائد", "Binndi jogiiɗi ceŋe"),
+                local("Sans serif", "بلا زوائد", "Binndi ɗi ngalaa ceŋe")};
     }
 
     private void showSettings() {
@@ -497,10 +557,10 @@ public final class MainActivity extends ComponentActivity {
         addSelect(settings, new String[] {t("sizeCompact", "Small"), t("sizeComfortable", "Medium"), t("sizeLarge", "Large")},
                 prefs.getInt("size", 1), index -> prefs.edit().putInt("size", index).apply());
         settings.addView(label(t("arabicFontTitle", "Arabic font"), 16));
-        addSelect(settings, new String[] {"System", "Serif", "Sans serif"}, prefs.getInt("arabic-font", 0),
+        addSelect(settings, fontNames(), prefs.getInt("arabic-font", 0),
                 index -> prefs.edit().putInt("arabic-font", index).apply());
         settings.addView(label(t("latinFontTitle", "Latin font"), 16));
-        addSelect(settings, new String[] {"System", "Serif", "Sans serif"}, prefs.getInt("latin-font", 0),
+        addSelect(settings, fontNames(), prefs.getInt("latin-font", 0),
                 index -> prefs.edit().putInt("latin-font", index).apply());
         settings.addView(label(t("reciterTitle", "Reciter"), 16));
         String[] reciters = new String[quran.reciters.size()];
@@ -852,7 +912,7 @@ public final class MainActivity extends ComponentActivity {
     }
 
     @Override protected void onDestroy() {
-        if (player != null) player.close();
+        if (player != null) player.detach();
         handler.removeCallbacks(updateAudioProgress);
         stopScan();
         scanning.shutdownNow();

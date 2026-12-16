@@ -4,7 +4,7 @@ import android.media.AudioAttributes;
 import android.media.MediaPlayer;
 import java.io.IOException;
 
-final class RecitationPlayer {
+public final class RecitationPlayer extends androidx.lifecycle.ViewModel {
     interface Listener {
         void changed();
         void started(QuranRepository.Verse verse);
@@ -12,7 +12,8 @@ final class RecitationPlayer {
         void failed();
     }
 
-    private final Listener listener;
+    private Listener listener;
+    private boolean pendingEnd, pendingFailure, pendingStart;
     private MediaPlayer player;
     private QuranRepository.Verse verse;
     private QuranRepository.Reciter reciter;
@@ -20,7 +21,26 @@ final class RecitationPlayer {
     private boolean playWhenReady;
     private boolean fallback;
 
-    RecitationPlayer(Listener listener) { this.listener = listener; }
+    void attach(Listener target) {
+        listener = target;
+        if (pendingFailure) target.failed();
+        else if (pendingEnd) target.ended(verse);
+        else if (pendingStart) target.started(verse);
+        pendingEnd = pendingFailure = pendingStart = false;
+        target.changed();
+    }
+
+    void detach() { listener = null; }
+
+    @Override protected void onCleared() {
+        detach();
+        resetPlayer();
+    }
+
+    private void changed() {
+        if (listener != null) listener.changed();
+    }
+
     QuranRepository.Verse verse() { return verse; }
     boolean playing() { return prepared && player != null && player.isPlaying(); }
 
@@ -48,7 +68,7 @@ final class RecitationPlayer {
             if (player != source) return;
             prepared = true;
             if (playWhenReady) start();
-            else listener.changed();
+            else changed();
         });
         source.setOnErrorListener((failed, what, extra) -> {
             handleFailure(source);
@@ -57,12 +77,13 @@ final class RecitationPlayer {
         source.setOnCompletionListener(finished -> {
             if (player != source) return;
             playWhenReady = false;
-            listener.ended(verse);
+            if (listener != null) listener.ended(verse);
+            else pendingEnd = true;
         });
         try {
             source.setDataSource(reciter.url(verse, fallback));
             source.prepareAsync();
-            listener.changed();
+            changed();
         } catch (IOException | RuntimeException failure) {
             handleFailure(source);
         }
@@ -74,16 +95,17 @@ final class RecitationPlayer {
             fallback = true;
             open();
         } else {
-            resetPlayer();
-            playWhenReady = false;
-            listener.failed();
+            close();
+            if (listener != null) listener.failed();
+            else pendingFailure = true;
         }
     }
 
     private void start() {
         player.start();
-        listener.started(verse);
-        listener.changed();
+        if (listener != null) listener.started(verse);
+        else pendingStart = true;
+        changed();
     }
 
     void toggle() {
@@ -92,20 +114,20 @@ final class RecitationPlayer {
         if (player == null) { fallback = false; open(); }
         else if (prepared && playWhenReady) start();
         else if (prepared) player.pause();
-        listener.changed();
+        changed();
     }
 
     void pause() {
         playWhenReady = false;
         if (playing()) player.pause();
-        listener.changed();
+        changed();
     }
 
     void close() {
         resetPlayer();
         verse = null;
         playWhenReady = false;
-        listener.changed();
+        changed();
     }
 
     private void resetPlayer() {

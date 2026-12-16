@@ -32,6 +32,7 @@ android {
 
 dependencies {
     implementation 'androidx.activity:activity:1.11.0'
+    implementation 'androidx.lifecycle:lifecycle-viewmodel:2.6.2'
     implementation 'cz.adaptech.tesseract4android:tesseract4android:4.9.0'
     implementation 'androidx.exifinterface:exifinterface:1.4.1'
     implementation 'androidx.recyclerview:recyclerview:1.4.0'
