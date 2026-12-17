@@ -23,6 +23,10 @@ Le scanner utilise Tesseract4Android sur l’appareil. Les images restent locale
 2. Dicter quelques mots en arabe, par exemple **وأقيموا الصلاة وآتوا الزكاة**. La recherche démarre dès réception du texte. Parmi les résultats attendus figure Al-Baqara 2:43.
 3. Si nécessaire, modifier la transcription et relancer la recherche. Toucher un résultat pour ouvrir le verset.
 
+La recherche compare jusqu’à cinq transcriptions proposées par Android. Elle privilégie les correspondances exactes, puis les passages les plus longs à qualité égale. En cas d’égalité, elle conserve l’ordre des propositions du service vocal. Une transcription trop courte reste modifiable. Pour lancer la recherche, dicter au moins deux mots totalisant cinq lettres ou plus.
+
+Si la dictée est annulée, indisponible ou ne détecte aucun texte arabe, la récitation reprend uniquement si elle était en cours ou en chargement avant la dictée. Après une dictée réussie, elle reste en pause pour permettre la consultation des résultats.
+
 L’application transmet la demande de dictée au service vocal Android et reçoit du texte. Elle demande le traitement hors connexion, mais le service peut envoyer l’audio à ses serveurs selon sa configuration. Si la dictée est indisponible, utiliser la saisie ou une image. La caméra est demandée uniquement pour prendre une photo.
 
 La recherche accepte plusieurs graphies arabes sans modifier les versets affichés. L’index des sourates accepte les chiffres occidentaux, arabes et persans, par exemple **112**, **١١٢** et **۱۱۲**.

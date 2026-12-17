@@ -141,13 +141,36 @@ final class QuranRepository {
         return text;
     }
 
-    static String arabicTranscript(List<String> options) {
-        if (options != null) {
-            for (String text : options) {
-                if (text != null && !normalizeArabic(text, true).isEmpty()) return text.trim();
+    static final int MAX_TRANSCRIPTS = 5;
+
+    record VoiceResult(String text, Match match) {}
+
+    // Android orders alternatives by confidence. Retain that order for equal scores.
+    VoiceResult searchVoice(List<String> options) throws IOException, JSONException {
+        VoiceResult best = new VoiceResult("", new Match(java.util.Collections.emptyList(), false));
+        int bestRank = -1, bestLength = 0;
+        Set<String> seen = new HashSet<>();
+        if (options == null) return best;
+        for (int i = 0; i < Math.min(options.size(), MAX_TRANSCRIPTS); i++) {
+            String text = options.get(i);
+            if (text == null) continue;
+            String normalized = normalizeArabic(text, true);
+            if (normalized.isEmpty() || !seen.add(normalized)) continue;
+            Match match = search(text);
+            int rank = match.verses().isEmpty() ? (longEnough(normalized) ? 1 : 0)
+                    : match.approximate() ? 2 : 3;
+            int length = normalized.split(" ").length;
+            if (rank > bestRank || (rank == bestRank && rank >= 2 && length > bestLength)) {
+                best = new VoiceResult(text.trim(), match);
+                bestRank = rank;
+                bestLength = length;
             }
         }
-        return "";
+        return best;
+    }
+
+    static boolean longEnough(String normalized) {
+        return normalized.contains(" ") && normalized.replace(" ", "").length() >= 5;
     }
 
     static String normalizeDigits(String input) {
@@ -199,7 +222,7 @@ final class QuranRepository {
     Match search(String text) throws IOException, JSONException {
         String query = normalizeArabic(text, true);
         String[] words = query.split(" ");
-        if (words.length < 2 || query.replace(" ", "").length() < 5) return new Match(java.util.Collections.emptyList(), false);
+        if (!longEnough(query)) return new Match(java.util.Collections.emptyList(), false);
         List<Verse> exact = new ArrayList<>();
         List<Verse> similar = new ArrayList<>();
         for (Surah surah : surahs) {

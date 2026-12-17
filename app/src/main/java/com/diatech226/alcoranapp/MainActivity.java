@@ -98,20 +98,19 @@ public final class MainActivity extends ComponentActivity {
     private File scanningPhoto;
     private final ActivityResultLauncher<Intent> dictation = registerForActivityResult(
             new ActivityResultContracts.StartActivityForResult(), result -> {
-                if (scanner == null || !scanner.isShowing() || result.getResultCode() != RESULT_OK) return;
+                if (player == null) return;
+                if (scanner == null || !scanner.isShowing() || result.getResultCode() != RESULT_OK) {
+                    player.endDictation(true);
+                    return;
+                }
                 Intent data = result.getData();
                 List<String> options = data == null ? null :
                         data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
-                String text = QuranRepository.arabicTranscript(options);
-                if (text.isEmpty()) {
-                    scannerStatus.setText(local("No Arabic speech detected. Try again or type the passage.",
-                            "لم يتم التعرف على كلام عربي. حاول مجددًا أو اكتب المقطع.",
-                            "Alaa konngol Arabre heɓaa. Eto kadi walla winndu."));
+                if (options == null || options.isEmpty()) {
+                    noSpeech();
                     return;
                 }
-                scannerText.setText(text);
-                scannerText.setSelection(text.length());
-                scan(null, text);
+                scan(null, null, null, 0, options);
             });
     private boolean rootAfterRestore;
 
@@ -658,17 +657,28 @@ public final class MainActivity extends ComponentActivity {
         scanner.show();
     }
 
+    private void noSpeech() {
+        player.endDictation(true);
+        scannerStatus.setText(local("No Arabic speech detected. Try again or type the passage.",
+                "لم يتم التعرف على كلام عربي. حاول مجددًا أو اكتب المقطع.",
+                "Alaa konngol Arabre heɓaa. Eto kadi walla winndu."));
+    }
+
     private void startDictation() {
         Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, QuranRepository.MAX_TRANSCRIPTS)
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-SA")
                 .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
                 .putExtra(RecognizerIntent.EXTRA_PROMPT, local("Recite a few words in Arabic",
                         "اقرأ بضع كلمات بالعربية", "Tar kelme seeɗa e Arabre"));
         try {
-            if (player.playbackRequested()) player.pause();
+            stopScan();
+            scannerStatus.setText("");
+            player.beginDictation();
             dictation.launch(intent);
         } catch (ActivityNotFoundException | SecurityException unavailable) {
+            player.endDictation(true);
             scannerStatus.setText(local("Voice input unavailable. Type the passage or import a photo.",
                     "الإدخال الصوتي غير متاح. اكتب المقطع أو استورد صورة.",
                     "Daande heɓotaako. Winndu walla suɓo natal."));
@@ -697,7 +707,13 @@ public final class MainActivity extends ComponentActivity {
         }
     }
 
+    private boolean comparingSpeech;
+
     private void stopScan() {
+        if (comparingSpeech) {
+            comparingSpeech = false;
+            player.endDictation(true);
+        }
         scanGeneration++;
         if (ocr != null) ocr.cancel();
         ocr = null;
@@ -714,7 +730,12 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void scan(Uri image, String text, File temporaryImage, int page) {
+        scan(image, text, temporaryImage, page, null);
+    }
+
+    private void scan(Uri image, String text, File temporaryImage, int page, List<String> options) {
         stopScan();
+        comparingSpeech = options != null;
         lastSearch = image == null ? text : null;
         resultPage = page;
         int generation = scanGeneration;
@@ -725,12 +746,33 @@ public final class MainActivity extends ComponentActivity {
         scanningPhoto = temporaryImage;
         scanJob = scanning.submit(() -> {
             try {
-                String recognized = image == null ? text : recognition.read(this, image);
-                QuranRepository.Match result = quran.search(recognized);
+                String recognized;
+                QuranRepository.Match result;
+                if (options != null) {
+                    var choice = quran.searchVoice(options);
+                    recognized = choice.text();
+                    result = choice.match();
+                } else {
+                    recognized = image == null ? text : recognition.read(this, image);
+                    result = quran.search(recognized);
+                }
                 runOnUiThread(() -> {
                     if (generation != scanGeneration || scanner == null || !scanner.isShowing()) return;
+                    if (options != null) {
+                        comparingSpeech = false;
+                        if (recognized.isEmpty()) { noSpeech(); return; }
+                        player.endDictation(false);
+                    }
                     lastSearch = recognized;
-                    if (image != null) scannerText.setText(recognized);
+                    if (image != null || options != null) {
+                        scannerText.setText(recognized);
+                        scannerText.setSelection(recognized.length());
+                    }
+                    if (options != null && !QuranRepository.longEnough(QuranRepository.normalizeArabic(recognized, true))) {
+                        scannerStatus.setText(local("Say at least two words or complete the text.",
+                                "قل كلمتين على الأقل أو أكمل النص.", "Haal kelme ɗiɗi walla timmin binndi ɗee."));
+                        return;
+                    }
                     scannerStatus.setText(result.verses().isEmpty()
                             ? local("No match. Try more words or correct the text.", "لا توجد نتيجة. جرّب كلمات إضافية أو صحح النص.", "Alaa aaya nannduɗo.")
                             : result.approximate() ? local("Possible matches. Check the Arabic.", "نتائج محتملة. تحقّق من النص العربي.", "Ƴeewto binndi Arabre hade suɓaade.") : "");
@@ -738,7 +780,13 @@ public final class MainActivity extends ComponentActivity {
                 });
             } catch (Exception error) {
                 runOnUiThread(() -> {
-                    if (generation == scanGeneration && scanner != null && scanner.isShowing()) scannerStatus.setText(scannerFailure());
+                    if (generation != scanGeneration || scanner == null || !scanner.isShowing()) return;
+                    if (options != null) {
+                        comparingSpeech = false;
+                        player.endDictation(true);
+                        scannerStatus.setText(local("Voice search failed. Try typing the passage.",
+                                "تعذر البحث الصوتي. اكتب المقطع.", "Yiylo daande waawaani. Winndu taƴre ndee."));
+                    } else scannerStatus.setText(scannerFailure());
                 });
             } finally {
                 if (temporaryImage != null) temporaryImage.delete();

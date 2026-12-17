@@ -58,6 +58,7 @@ public final class RecitationPlayer extends androidx.lifecycle.ViewModel {
     }
 
     void select(QuranRepository.Verse verse, QuranRepository.Reciter reciter, boolean autoPlay) {
+        pausedForDictation = false;
         this.verse = verse;
         this.reciter = reciter;
         playWhenReady = autoPlay;
@@ -116,6 +117,7 @@ public final class RecitationPlayer extends androidx.lifecycle.ViewModel {
     }
 
     void toggle() {
+        pausedForDictation = false;
         if (verse == null) return;
         playWhenReady = !playWhenReady;
         if (player == null) { fallback = false; open(); }
@@ -124,13 +126,24 @@ public final class RecitationPlayer extends androidx.lifecycle.ViewModel {
         changed();
     }
 
-    void pause() {
+    private boolean pausedForDictation;
+
+    void beginDictation() {
+        if (!playWhenReady) return;
+        pausedForDictation = true;
         playWhenReady = false;
         if (playing()) player.pause();
         changed();
     }
 
+    void endDictation(boolean cancelled) {
+        boolean resume = cancelled && pausedForDictation && !playWhenReady;
+        pausedForDictation = false;
+        if (resume) toggle();
+    }
+
     void close() {
+        pausedForDictation = false;
         resetPlayer();
         verse = null;
         playWhenReady = false;
